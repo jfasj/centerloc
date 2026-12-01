@@ -1622,7 +1622,18 @@
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
-              <tr><th>Nº</th><th>Locatário</th><th>Nota/Referência</th><th>Categoria</th><th>Vencimento</th><th>Valor</th><th>Data Pagamento</th><th>Forma Pagamento</th><th>Status</th><th class="text-right">Ações</th></tr>
+              <tr>
+                <th class="th-sortable" data-sort="numero">Nº <span class="material-symbols-outlined sort-arrow" data-sort-icon="numero">unfold_more</span></th>
+                <th class="th-sortable" data-sort="locatario">Locatário <span class="material-symbols-outlined sort-arrow" data-sort-icon="locatario">unfold_more</span></th>
+                <th class="th-sortable" data-sort="referencia">Nota/Referência <span class="material-symbols-outlined sort-arrow" data-sort-icon="referencia">unfold_more</span></th>
+                <th class="th-sortable" data-sort="categoria">Categoria <span class="material-symbols-outlined sort-arrow" data-sort-icon="categoria">unfold_more</span></th>
+                <th class="th-sortable" data-sort="vencimento">Vencimento <span class="material-symbols-outlined sort-arrow" data-sort-icon="vencimento">unfold_more</span></th>
+                <th class="th-sortable" data-sort="valor">Valor <span class="material-symbols-outlined sort-arrow" data-sort-icon="valor">unfold_more</span></th>
+                <th class="th-sortable" data-sort="dataPagamento">Data Pagamento <span class="material-symbols-outlined sort-arrow" data-sort-icon="dataPagamento">unfold_more</span></th>
+                <th class="th-sortable" data-sort="formaPagamento">Forma Pagamento <span class="material-symbols-outlined sort-arrow" data-sort-icon="formaPagamento">unfold_more</span></th>
+                <th class="th-sortable" data-sort="status">Status <span class="material-symbols-outlined sort-arrow" data-sort-icon="status">unfold_more</span></th>
+                <th class="text-right">Ações</th>
+              </tr>
             </thead>
             <tbody id="receber-tbody"></tbody>
           </table>
@@ -1686,7 +1697,15 @@
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
-              <tr><th>Nº</th><th>Fornecedor/Descrição</th><th>Categoria</th><th>Vencimento</th><th>Valor</th><th>Status</th><th class="text-right">Ações</th></tr>
+              <tr>
+                <th class="th-sortable" data-sort="numero">Nº <span class="material-symbols-outlined sort-arrow" data-sort-icon="numero">unfold_more</span></th>
+                <th class="th-sortable" data-sort="fornecedor">Fornecedor/Descrição <span class="material-symbols-outlined sort-arrow" data-sort-icon="fornecedor">unfold_more</span></th>
+                <th class="th-sortable" data-sort="categoria">Categoria <span class="material-symbols-outlined sort-arrow" data-sort-icon="categoria">unfold_more</span></th>
+                <th class="th-sortable" data-sort="vencimento">Vencimento <span class="material-symbols-outlined sort-arrow" data-sort-icon="vencimento">unfold_more</span></th>
+                <th class="th-sortable" data-sort="valor">Valor <span class="material-symbols-outlined sort-arrow" data-sort-icon="valor">unfold_more</span></th>
+                <th class="th-sortable" data-sort="status">Status <span class="material-symbols-outlined sort-arrow" data-sort-icon="status">unfold_more</span></th>
+                <th class="text-right">Ações</th>
+              </tr>
             </thead>
             <tbody id="pagar-tbody"></tbody>
           </table>
@@ -2706,10 +2725,10 @@
   var currentDeclaracaoPrintId = null;
   var declaracaoFormMeses = [];
 
-  var receberState = { query: '', status: '', periodo: '', page: 1 };
+  var receberState = { query: '', status: '', periodo: '', page: 1, sortField: '', sortDir: 'asc' };
   var baixaReceberTargetId = null;
 
-  var pagarState = { status: '', periodo: '', categoria: '', page: 1 };
+  var pagarState = { status: '', periodo: '', categoria: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingPagarId = null;
   var pagarContaTargetId = null;
 
@@ -6109,6 +6128,85 @@
     return { totalAReceber: totalAReceber, recebidoMes: recebidoMes, vencidas: vencidas, previsao30: previsao30 };
   }
 
+  /* Ordenação clicável genérica (Contas a Receber / Pagar) */
+  function atualizarIconesOrdenacao(sectionId, state){
+    var icons = document.querySelectorAll('#' + sectionId + ' .sort-arrow');
+    for (var i = 0; i < icons.length; i++){
+      var icon = icons[i];
+      var th = icon.closest('th');
+      if (icon.getAttribute('data-sort-icon') === state.sortField){
+        th.classList.add('sort-active');
+        icon.textContent = state.sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward';
+      } else {
+        th.classList.remove('sort-active');
+        icon.textContent = 'unfold_more';
+      }
+    }
+  }
+
+  function ordenarLista(lista, state, valorDe){
+    if (!state.sortField){
+      lista.sort(function(a, b){ return (a.dataVencimento || '') < (b.dataVencimento || '') ? -1 : (a.dataVencimento || '') > (b.dataVencimento || '') ? 1 : 0; });
+      return;
+    }
+    var dir = state.sortDir === 'desc' ? -1 : 1;
+    lista.sort(function(a, b){
+      var va = valorDe(a, state.sortField), vb = valorDe(b, state.sortField);
+      if (va < vb) return -1 * dir;
+      if (va > vb) return 1 * dir;
+      var da = a.dataVencimento || '', dbv = b.dataVencimento || '';
+      return da < dbv ? -1 : da > dbv ? 1 : 0;
+    });
+  }
+
+  function numeroDoId(id){ return parseInt(String(id || '').replace(/\D/g, ''), 10) || 0; }
+
+  function valorOrdenacaoReceber(cr, campo){
+    if (campo === 'numero') return numeroDoId(cr.id);
+    if (campo === 'locatario') return normalizeText(getLocatarioNome(cr.locatarioId));
+    if (campo === 'referencia'){
+      var nota = cr.notaId ? db.notas.filter(function(x){ return x.id === cr.notaId; })[0] : null;
+      return nota ? 'nd' + String(numeroDoId(nota.numero)).padStart(8, '0') : 'zz' + normalizeText(cr.descricao || '');
+    }
+    if (campo === 'categoria') return normalizeText(cr.categoria || '');
+    if (campo === 'vencimento') return cr.dataVencimento || '';
+    if (campo === 'valor') return Number(cr.valor) || 0;
+    if (campo === 'dataPagamento') return cr.dataPagamento || '';
+    if (campo === 'formaPagamento') return normalizeText(cr.formaPagamento || '');
+    if (campo === 'status') return contaReceberStatusInfo(cr);
+    return '';
+  }
+
+  function valorOrdenacaoPagar(cp, campo){
+    if (campo === 'numero') return numeroDoId(cp.id);
+    if (campo === 'fornecedor'){
+      var forn = cp.fornecedorId ? db.clientes.filter(function(x){ return x.id === cp.fornecedorId; })[0] : null;
+      return normalizeText(forn ? forn.razaoSocial : (cp.descricao || ''));
+    }
+    if (campo === 'categoria') return normalizeText(cp.categoria || '');
+    if (campo === 'vencimento') return cp.dataVencimento || '';
+    if (campo === 'valor') return Number(cp.valor) || 0;
+    if (campo === 'status') return contaPagarStatusInfo(cp);
+    return '';
+  }
+
+  function ligarOrdenacao(sectionId, state, render){
+    var headers = document.querySelectorAll('#' + sectionId + ' .th-sortable');
+    for (var i = 0; i < headers.length; i++){
+      headers[i].addEventListener('click', function(){
+        var field = this.dataset.sort;
+        if (state.sortField === field){
+          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.sortField = field;
+          state.sortDir = 'asc';
+        }
+        state.page = 1;
+        render();
+      });
+    }
+  }
+
   function filtrarContasReceber(status, periodo, query){
     if (status !== undefined) receberState.status = status;
     if (periodo !== undefined) receberState.periodo = periodo;
@@ -6131,7 +6229,8 @@
       var matchPeriodo = !receberState.periodo || cr.dataVencimento.slice(0, 7) === receberState.periodo;
       return matchQuery && matchStatus && matchPeriodo;
     });
-    filtered.sort(function(a, b){ return new Date(a.dataVencimento) - new Date(b.dataVencimento); });
+    ordenarLista(filtered, receberState, valorOrdenacaoReceber);
+    atualizarIconesOrdenacao('sec-contas-receber', receberState);
     var pageInfo = paginate(filtered, receberState.page, PAGE_SIZE);
     receberState.page = pageInfo.page;
 
@@ -6290,7 +6389,8 @@
       var matchCategoria = !pagarState.categoria || cp.categoria === pagarState.categoria;
       return matchStatus && matchPeriodo && matchCategoria;
     });
-    filtered.sort(function(a, b){ return new Date(a.dataVencimento) - new Date(b.dataVencimento); });
+    ordenarLista(filtered, pagarState, valorOrdenacaoPagar);
+    atualizarIconesOrdenacao('sec-contas-pagar', pagarState);
     var pageInfo = paginate(filtered, pagarState.page, PAGE_SIZE);
     pagarState.page = pageInfo.page;
 
@@ -8455,6 +8555,8 @@
     /* Contas a Receber */
     document.getElementById('receber-search').addEventListener('input', function(e){ filtrarContasReceber(undefined, undefined, e.target.value); });
     document.getElementById('receber-periodo-filter').addEventListener('change', function(e){ filtrarContasReceber(undefined, e.target.value); });
+    ligarOrdenacao('sec-contas-receber', receberState, renderContasReceber);
+    ligarOrdenacao('sec-contas-pagar', pagarState, renderContasPagar);
     document.getElementById('receber-status-tabs').addEventListener('click', function(e){
       var btn = e.target.closest('.tab-btn');
       if (!btn) return;
