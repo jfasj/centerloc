@@ -383,6 +383,11 @@
   .list-totais strong{ color: var(--color-text); font-variant-numeric: tabular-nums; }
   .list-totais .tot-principal strong{ font-size:15px; color: var(--color-navy); }
   .list-totais .tot-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:1px; }
+  #faixa-ambiente-teste{ position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:9999; display:flex; align-items:center; gap:10px;
+    padding:8px 10px 8px 14px; border-radius:999px; background: var(--color-orange); color:#fff; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.25); white-space:nowrap; }
+  #faixa-ambiente-teste .material-symbols-outlined{ font-size:18px; }
+  #faixa-ambiente-teste button{ border:0; border-radius:999px; padding:5px 12px; background:#fff; color: var(--color-orange); font:600 12px Inter, sans-serif; cursor:pointer; }
+  #faixa-ambiente-teste button:hover{ background:#FFF3E8; }
   .pagination-info{ font-size:12px; color: var(--color-text-secondary); }
   .pagination-buttons{ display:flex; gap:4px; }
   .pg-btn{ min-width:32px; height:32px; border:1px solid var(--color-border); background:#fff; border-radius:6px; font:600 12px Inter; color: var(--color-text); display:flex; align-items:center; justify-content:center; }
@@ -2622,6 +2627,14 @@
   'use strict';
 
   var lastSnapshotDate = null;
+
+  /* ---------------- Ambiente: produção x teste ----------------
+     Produção é SOMENTE https://jfasj.github.io/centerloc/ e grava na linha id=1.
+     Qualquer outro endereço (a cópia de teste em /centerloc-teste/, localhost,
+     arquivo aberto direto) grava na linha id=2, que é uma cópia separada dos dados. */
+  var AMBIENTE_PRODUCAO = location.hostname === 'jfasj.github.io' && /^\/centerloc(\/|$)/.test(location.pathname);
+  var DB_ROW_ID = AMBIENTE_PRODUCAO ? 1 : 2;
+  var DB_ROW_ID_PRODUCAO = 1;
   var SUPABASE_URL = 'https://atpmcvprsjlilmrgsayd.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_fetnXZ-AARltLdagoBrYzQ_DcupGxYC';
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -2758,8 +2771,12 @@
   /* ---------------- DB ---------------- */
 
   function loadDB(){
-    return sb.from('company_data').select('data, updated_at').eq('id', 1).maybeSingle().then(function(res){
+    return sb.from('company_data').select('data, updated_at').eq('id', DB_ROW_ID).maybeSingle().then(function(res){
       if (res.error) throw res.error;
+      if (!AMBIENTE_PRODUCAO && !(res.data && res.data.data)){
+        // 1º acesso ao ambiente de teste: começa com uma cópia dos dados da produção.
+        return copiarProducaoParaTeste().then(function(){ return loadDB(); });
+      }
       if (res.data && res.data.data){
         db = res.data.data;
         dbVersion = res.data.updated_at || null;
@@ -2895,7 +2912,7 @@
   }
 
   /* ---------------- Gravação com proteção contra sobrescrita ----------------
-     Todo o estado fica numa única linha (company_data id=1). Para que duas pessoas
+     Todo o estado fica numa única linha (company_data, id=DB_ROW_ID: 1 produção, 2 teste). Para que duas pessoas
      usando ao mesmo tempo não apaguem o trabalho uma da outra:
      - cada gravação só é aceita se a linha ainda estiver na versão (updated_at) que
        este navegador conhece;
@@ -3034,7 +3051,7 @@
   }
 
   function buscarRemoto(){
-    return sb.from('company_data').select('data, updated_at').eq('id', 1).maybeSingle().then(function(res){
+    return sb.from('company_data').select('data, updated_at').eq('id', DB_ROW_ID).maybeSingle().then(function(res){
       if (res.error) throw res.error;
       return res.data;
     });
@@ -3070,9 +3087,9 @@
     var novoTs = new Date().toISOString();
     var req;
     if (!dbRowExists){
-      req = sb.from('company_data').insert({ id: 1, data: enviado, updated_at: novoTs }).select('updated_at');
+      req = sb.from('company_data').insert({ id: DB_ROW_ID, data: enviado, updated_at: novoTs }).select('updated_at');
     } else {
-      req = sb.from('company_data').update({ data: enviado, updated_at: novoTs }).eq('id', 1);
+      req = sb.from('company_data').update({ data: enviado, updated_at: novoTs }).eq('id', DB_ROW_ID);
       req = dbVersion ? req.eq('updated_at', dbVersion) : req.is('updated_at', null);
       req = req.select('updated_at');
     }
@@ -3101,6 +3118,7 @@
   }
 
   function registrarSnapshotDiario(dados){
+    if (!AMBIENTE_PRODUCAO) return; // o histórico diário é só da produção
     var hoje = new Date().toISOString().slice(0, 10);
     if (lastSnapshotDate === hoje) return;
     lastSnapshotDate = hoje;
@@ -3133,7 +3151,7 @@
   function sincronizarComServidor(){
     if (!db || saveEmAndamento || document.hidden) return;
     if (!podeRedesenharTela()) return; // em formulário/janela aberta: tenta depois
-    sb.from('company_data').select('updated_at').eq('id', 1).maybeSingle().then(function(res){
+    sb.from('company_data').select('updated_at').eq('id', DB_ROW_ID).maybeSingle().then(function(res){
       if (res.error || !res.data || res.data.updated_at === dbVersion) return;
       return buscarRemoto().then(function(remoto){
         if (!remoto || saveEmAndamento || !podeRedesenharTela() || remoto.updated_at === dbVersion) return;
@@ -3155,6 +3173,48 @@
         e.returnValue = '';
       }
     });
+  }
+
+  // Copia (ou recopia) os dados da produção (id=1) para a linha de teste (id=2).
+  // Nunca escreve na produção: só lê a linha 1.
+  function copiarProducaoParaTeste(){
+    if (AMBIENTE_PRODUCAO || DB_ROW_ID === DB_ROW_ID_PRODUCAO) return Promise.reject(new Error('só no ambiente de teste'));
+    return sb.from('company_data').select('data').eq('id', DB_ROW_ID_PRODUCAO).maybeSingle().then(function(res){
+      if (res.error) throw res.error;
+      if (!res.data || !res.data.data) throw new Error('não encontrei os dados da produção');
+      var ts = new Date().toISOString();
+      return sb.from('company_data').select('id').eq('id', DB_ROW_ID).maybeSingle().then(function(ex){
+        if (ex.error) throw ex.error;
+        var req = ex.data
+          ? sb.from('company_data').update({ data: res.data.data, updated_at: ts }).eq('id', DB_ROW_ID).select('id')
+          : sb.from('company_data').insert({ id: DB_ROW_ID, data: res.data.data, updated_at: ts }).select('id');
+        return req.then(function(r){
+          if (r.error) throw r.error;
+          if (!r.data || r.data.length !== 1) throw new Error('o banco recusou a gravação da cópia de teste');
+        });
+      });
+    });
+  }
+
+  function recopiarDadosDaProducao(){
+    if (!confirm('Substituir TODOS os dados do ambiente de teste por uma cópia atual da produção?\n\nO que foi feito no teste será perdido. A produção não é alterada.')) return;
+    copiarProducaoParaTeste().then(function(){
+      location.reload();
+    }, function(err){
+      showToast('Erro ao copiar dados da produção: ' + esc(err && err.message ? err.message : String(err)), 'error', 10000);
+    });
+  }
+
+  function mostrarFaixaAmbienteTeste(){
+    if (AMBIENTE_PRODUCAO) return;
+    document.title = '[TESTE] ' + document.title;
+    var faixa = document.createElement('div');
+    faixa.id = 'faixa-ambiente-teste';
+    faixa.innerHTML = '<span class="material-symbols-outlined">science</span>' +
+      '<span><strong>AMBIENTE DE TESTE</strong> — dados separados; nada aqui altera a produção.</span>' +
+      '<button type="button" id="btn-recopiar-producao">Recopiar dados da produção</button>';
+    document.body.appendChild(faixa);
+    document.getElementById('btn-recopiar-producao').addEventListener('click', recopiarDadosDaProducao);
   }
 
   function baixarBackup(){
@@ -9190,6 +9250,7 @@
 
   document.addEventListener('DOMContentLoaded', function(){
     applyBrandLogo();
+    mostrarFaixaAmbienteTeste();
     wireEvents();
     checkAuth();
   });
