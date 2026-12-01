@@ -13,7 +13,11 @@ XML de NF-e, plano de contas, DRE por ativo e relatórios.
   `company_data` do Supabase (`loadDB()` / `saveDB()`). Coleções principais: `empresa`, `frota`, `locatarios`, `clientes`,
   `contratos`, `propostas`, `notasDebito`, `declaracoesFaturamento`, `lancamentosBancarios`, `planoDeContas`, `nextIds`.
   - Ao adicionar coleções ou campos, atualize `initDefaultData()` **e** a migração em `ensureSchemaV2()`, porque o banco já existe.
-  - Gravação é "último a salvar vence". Dois usuários editando ao mesmo tempo podem sobrescrever um ao outro.
+  - Gravação com proteção contra sobrescrita (desde 01/12/2026): `saveDB()` só grava se `updated_at` ainda for a versão
+    conhecida (`dbVersion`); se outro usuário gravou antes, `mesclarDB()` junta base/local/remoto por registro (`id`) e
+    por campo, e a gravação é refeita. Conflito no mesmo campo ou colisão de id: prevalece o gravado e o usuário é avisado.
+    `sincronizarComServidor()` busca alterações a cada 20 s nas telas de `SECOES_ATUALIZAVEIS`. Nunca grave em
+    `company_data` por fora de `saveDB()`, e não guarde referências a objetos de `db` entre interações (o `db` pode ser trocado).
 - **Login:** Supabase Auth (e-mail e senha). Os perfis ficam na tabela `profiles` (`admin` | `operacional`).
   O perfil operacional não vê as seções em `RESTRICTED_SECTIONS_OPERACIONAL` (restrição só de interface).
   - O auto-cadastro foi removido da tela em 23/11/2026. Novos usuários são criados no painel do Supabase
