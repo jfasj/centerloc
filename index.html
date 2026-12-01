@@ -378,6 +378,11 @@
   .empty-row td{ text-align:center; padding:36px; color: var(--color-text-secondary); font-size:13px; }
 
   .table-pagination{ display:flex; align-items:center; justify-content:space-between; padding:14px 4px 4px; flex-wrap:wrap; gap:10px; }
+  .list-totais{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 22px; padding:12px 12px; margin-top:2px;
+    border-top:2px solid var(--color-border); background: var(--color-canvas); border-radius:0 0 var(--radius) var(--radius); font-size:13px; color: var(--color-text-secondary); }
+  .list-totais strong{ color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .list-totais .tot-principal strong{ font-size:15px; color: var(--color-navy); }
+  .list-totais .tot-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:1px; }
   .pagination-info{ font-size:12px; color: var(--color-text-secondary); }
   .pagination-buttons{ display:flex; gap:4px; }
   .pg-btn{ min-width:32px; height:32px; border:1px solid var(--color-border); background:#fff; border-radius:6px; font:600 12px Inter; color: var(--color-text); display:flex; align-items:center; justify-content:center; }
@@ -1642,6 +1647,7 @@
             <tbody id="receber-tbody"></tbody>
           </table>
         </div>
+        <div class="list-totais" id="receber-totais"></div>
         <div class="table-pagination" id="receber-pagination"></div>
       </div>
     </section>
@@ -1719,6 +1725,7 @@
             <tbody id="pagar-tbody"></tbody>
           </table>
         </div>
+        <div class="list-totais" id="pagar-totais"></div>
         <div class="table-pagination" id="pagar-pagination"></div>
       </div>
     </section>
@@ -6541,6 +6548,28 @@
     return filtered;
   }
 
+  // Totais de toda a lista filtrada (todas as páginas), por status.
+  function renderTotaisLista(elId, lista, statusDe){
+    var el = document.getElementById(elId);
+    if (!lista.length){ el.style.display = 'none'; return; }
+    el.style.display = '';
+    var tot = { total: 0, pendente: 0, vencido: 0, pago: 0 };
+    lista.forEach(function(x){
+      var v = Number(x.valor) || 0;
+      tot.total += v;
+      var st = statusDe(x);
+      if (tot[st] !== undefined) tot[st] += v;
+    });
+    var partes = ['<span class="tot-principal">' + lista.length + (lista.length === 1 ? ' lançamento' : ' lançamentos') +
+      ' · Total <strong>' + formatBRL(tot.total) + '</strong></span>'];
+    [['pendente', 'Pendente', 'var(--color-warning)'], ['vencido', 'Vencido', 'var(--color-danger)'], ['pago', 'Pago', 'var(--color-success)']].forEach(function(s){
+      if (tot[s[0]] > 0 && tot[s[0]] !== tot.total){
+        partes.push('<span><span class="tot-dot" style="background:' + s[2] + ';"></span>' + s[1] + ' <strong>' + formatBRL(tot[s[0]]) + '</strong></span>');
+      }
+    });
+    el.innerHTML = partes.join('');
+  }
+
   var STATUS_CONTA_LABEL = { pendente: 'Pendente', pago: 'Pago', vencido: 'Vencido' };
 
   function exportarContasReceber(){
@@ -6589,6 +6618,7 @@
     document.getElementById('receber-kpi-previsao').textContent = formatBRL(k.previsao30);
 
     var filtered = listarContasReceberFiltradas();
+    renderTotaisLista('receber-totais', filtered, contaReceberStatusInfo);
     atualizarIconesOrdenacao('sec-contas-receber', receberState);
     var pageInfo = paginate(filtered, receberState.page, PAGE_SIZE);
     receberState.page = pageInfo.page;
@@ -6775,6 +6805,7 @@
       }).join('');
 
     var filtered = listarContasPagarFiltradas();
+    renderTotaisLista('pagar-totais', filtered, contaPagarStatusInfo);
     atualizarIconesOrdenacao('sec-contas-pagar', pagarState);
     var pageInfo = paginate(filtered, pagarState.page, PAGE_SIZE);
     pagarState.page = pageInfo.page;
