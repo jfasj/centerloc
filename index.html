@@ -2742,15 +2742,22 @@
   /* ---------------- DB ---------------- */
 
   function loadDB(){
-    return sb.from('company_data').select('data').eq('id', 1).maybeSingle().then(function(res){
+    return sb.from('company_data').select('data, updated_at').eq('id', 1).maybeSingle().then(function(res){
       if (res.error) throw res.error;
       if (res.data && res.data.data){
         db = res.data.data;
+        dbVersion = res.data.updated_at || null;
+        dbRowExists = true;
+        dbBase = clonarJSON(db);
         ensureSchemaV2();
       } else {
+        dbVersion = null;
+        dbRowExists = false;
         initDefaultData();
+        dbBase = {};
+        saveDB();
       }
-      saveDB();
+      iniciarSincronizacao();
     });
   }
 
@@ -2871,15 +2878,265 @@
     if (changed) saveDB();
   }
 
-  function saveDB(){
-    return sb.from('company_data').upsert({ id: 1, data: db, updated_at: new Date().toISOString() }).then(function(res){
-      if (res.error) showToast('Erro ao salvar na nuvem: ' + res.error.message, 'error');
-      var hoje = new Date().toISOString().slice(0, 10);
-      if (lastSnapshotDate !== hoje){
-        lastSnapshotDate = hoje;
-        sb.from('company_data_history').insert({ data: db }).then(function(histRes){
-          if (histRes.error) console.error('Erro ao salvar backup histórico:', histRes.error.message);
+  /* ---------------- Gravação com proteção contra sobrescrita ----------------
+     Todo o estado fica numa única linha (company_data id=1). Para que duas pessoas
+     usando ao mesmo tempo não apaguem o trabalho uma da outra:
+     - cada gravação só é aceita se a linha ainda estiver na versão (updated_at) que
+       este navegador conhece;
+     - se outra pessoa gravou antes, as duas versões são juntadas registro a registro
+       (e campo a campo) e a gravação é refeita;
+     - se as duas pessoas mexeram no MESMO campo do MESMO registro, vale o que já
+       estava gravado, e o usuário é avisado do que precisa refazer;
+     - a cada 20 s o sistema busca alterações feitas por outros usuários. */
+
+  var dbVersion = null;      // updated_at da linha, como veio do servidor
+  var dbBase = null;         // cópia do último estado sincronizado com o servidor
+  var dbRowExists = false;
+  var saveEmAndamento = null;
+  var saveSolicitado = false;
+  var saveFalhou = false;
+  var SYNC_INTERVALO_MS = 20000;
+  var SECOES_ATUALIZAVEIS = ['dashboard', 'locatarios', 'clientes', 'frota', 'frota-detalhe', 'contratos', 'propostas',
+    'notas', 'declaracoes-faturamento', 'contas-receber', 'contas-pagar', 'dre', 'relatorios'];
+
+  function clonarJSON(obj){ return JSON.parse(JSON.stringify(obj)); }
+
+  function jsonEstavel(v){
+    if (v === undefined) return 'undefined';
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(jsonEstavel).join(',') + ']';
+    var keys = Object.keys(v).filter(function(k){ return v[k] !== undefined; }).sort();
+    return '{' + keys.map(function(k){ return JSON.stringify(k) + ':' + jsonEstavel(v[k]); }).join(',') + '}';
+  }
+  function iguais(a, b){ return jsonEstavel(a) === jsonEstavel(b); }
+  function ehObjeto(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function ehListaComId(v){
+    return Array.isArray(v) && v.every(function(x){ return ehObjeto(x) && x.id !== undefined && x.id !== null && x.id !== ''; });
+  }
+
+  // Junta três versões: base (comum), local (este navegador) e remota (gravada por outro usuário).
+  function mesclarDB(base, local, remoto){
+    var conflitos = [];
+    var colisoes = [];
+
+    function mesclar(b, l, r, caminho){
+      if (iguais(l, r)) return l;
+      if (iguais(l, b)) return r;
+      if (iguais(r, b)) return l;
+      if (caminho === 'nextIds' && ehObjeto(l) && ehObjeto(r)){
+        var ids = {};
+        Object.keys(l).concat(Object.keys(r)).forEach(function(k){
+          ids[k] = Math.max(Number(l[k]) || 0, Number(r[k]) || 0);
         });
+        return ids;
+      }
+      if (ehListaComId(l) && ehListaComId(r) && (b === undefined || ehListaComId(b))){
+        return mesclarLista(b || [], l, r, caminho);
+      }
+      if (ehObjeto(l) && ehObjeto(r) && (b === undefined || ehObjeto(b))){
+        var bb = b || {};
+        var out = {};
+        var chaves = {};
+        Object.keys(r).concat(Object.keys(l)).forEach(function(k){ chaves[k] = true; });
+        Object.keys(chaves).forEach(function(k){
+          var v = mesclar(bb[k], l[k], r[k], caminho ? caminho + '.' + k : k);
+          if (v !== undefined) out[k] = v;
+        });
+        return out;
+      }
+      conflitos.push(caminho);
+      return r; // os dois mudaram o mesmo valor: prevalece o que já estava gravado
+    }
+
+    function mesclarLista(b, l, r, caminho){
+      function porId(arr){ var m = {}; arr.forEach(function(x){ m[String(x.id)] = x; }); return m; }
+      var mb = porId(b), ml = porId(l), mr = porId(r);
+      var out = [];
+      r.forEach(function(ri){
+        var id = String(ri.id);
+        var bi = mb[id], li = ml[id];
+        if (li === undefined){
+          // apagado aqui: só apaga se o outro usuário não tiver alterado o registro
+          if (bi !== undefined && iguais(ri, bi)) return;
+          out.push(ri);
+          return;
+        }
+        if (bi === undefined && !iguais(li, ri)){
+          colisoes.push(caminho + ' ' + id); // os dois criaram registros com o mesmo número
+          out.push(ri);
+          return;
+        }
+        out.push(mesclar(bi, li, ri, caminho + ' ' + id));
+      });
+      l.forEach(function(li){
+        var id = String(li.id);
+        if (mr[id] !== undefined) return;
+        var bi = mb[id];
+        if (bi !== undefined && iguais(li, bi)) return; // apagado pelo outro usuário
+        out.push(li); // criado aqui (ou alterado aqui e apagado lá: preserva)
+      });
+      return out;
+    }
+
+    var resultado = mesclar(base, local, remoto, '');
+    return { db: resultado, conflitos: conflitos, colisoes: colisoes };
+  }
+
+  var NOMES_COLECOES = {
+    contasReceber: 'Contas a Receber', contasPagar: 'Contas a Pagar', notas: 'Notas de Débito', contratos: 'Contratos',
+    propostas: 'Propostas', frota: 'Frota', locatarios: 'Locatários', clientes: 'Clientes/Fornecedores',
+    lancamentosBancarios: 'Lançamentos bancários', declaracoesFaturamento: 'Declarações de faturamento',
+    planoDeContas: 'Plano de contas', empresa: 'Configurações da empresa'
+  };
+  function descreverConflito(caminho){
+    var partes = caminho.split(' ');
+    var colecao = partes[0].split('.')[0];
+    var nome = NOMES_COLECOES[colecao] || colecao;
+    return partes.length > 1 ? nome + ' ' + partes[1].split('.')[0] : nome;
+  }
+
+  function guardarCopiaDeSeguranca(local){
+    try { localStorage.setItem('centerloc-conflito-' + new Date().toISOString(), JSON.stringify(local)); } catch (e) {}
+    try {
+      var chaves = Object.keys(localStorage).filter(function(k){ return k.indexOf('centerloc-conflito-') === 0; }).sort();
+      while (chaves.length > 3) localStorage.removeItem(chaves.shift());
+    } catch (e) {}
+  }
+
+  function avisarConflito(itens){
+    var unicos = [];
+    itens.forEach(function(c){ var d = descreverConflito(c); if (unicos.indexOf(d) === -1) unicos.push(d); });
+    showToast('Outra pessoa alterou ao mesmo tempo: ' + esc(unicos.slice(0, 5).join(', ')) + (unicos.length > 5 ? '…' : '') +
+      '. Prevaleceu a versão dela. Confira e refaça sua última alteração nesses itens.', 'error', 15000);
+  }
+
+  function podeRedesenharTela(){
+    return !document.querySelector('dialog[open]') && SECOES_ATUALIZAVEIS.indexOf(currentSection) !== -1;
+  }
+  function redesenharTelaAtual(){
+    if (podeRedesenharTela()) goTo(currentSection);
+  }
+
+  function buscarRemoto(){
+    return sb.from('company_data').select('data, updated_at').eq('id', 1).maybeSingle().then(function(res){
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  }
+
+  // Aplica a versão remota sobre o estado local; devolve true se houve perda de alteração local.
+  function aplicarRemoto(remoto){
+    var resultado;
+    if (iguais(db, dbBase)){
+      resultado = { db: remoto.data, conflitos: [], colisoes: [] };
+    } else {
+      resultado = mesclarDB(dbBase, db, remoto.data);
+    }
+    var perdeu = resultado.conflitos.length > 0 || resultado.colisoes.length > 0;
+    if (resultado.colisoes.length > 0){
+      // Registros criados com o mesmo número pelos dois: para não deixar dados quebrados,
+      // descarta as alterações locais pendentes e fica com a versão gravada.
+      guardarCopiaDeSeguranca(db);
+      db = remoto.data;
+    } else {
+      if (resultado.conflitos.length > 0) guardarCopiaDeSeguranca(db);
+      db = resultado.db;
+    }
+    dbBase = clonarJSON(remoto.data);
+    dbVersion = remoto.updated_at || null;
+    dbRowExists = true;
+    if (perdeu) avisarConflito(resultado.colisoes.concat(resultado.conflitos));
+    return perdeu;
+  }
+
+  function gravarComVerificacao(tentativa){
+    var enviado = clonarJSON(db);
+    var novoTs = new Date().toISOString();
+    var req;
+    if (!dbRowExists){
+      req = sb.from('company_data').insert({ id: 1, data: enviado, updated_at: novoTs }).select('updated_at');
+    } else {
+      req = sb.from('company_data').update({ data: enviado, updated_at: novoTs }).eq('id', 1);
+      req = dbVersion ? req.eq('updated_at', dbVersion) : req.is('updated_at', null);
+      req = req.select('updated_at');
+    }
+    return req.then(function(res){
+      if (res.error && !(res.error.code === '23505' && !dbRowExists)) throw res.error;
+      if (!res.error && res.data && res.data.length === 1){
+        dbVersion = res.data[0].updated_at;
+        dbRowExists = true;
+        dbBase = enviado;
+        registrarSnapshotDiario(enviado);
+        return;
+      }
+      // Nada foi gravado: outra pessoa salvou antes (ou falta permissão).
+      if (tentativa >= 3) throw new Error('não foi possível gravar após várias tentativas');
+      return buscarRemoto().then(function(remoto){
+        if (!remoto) { dbRowExists = false; return gravarComVerificacao(tentativa + 1); }
+        if (dbRowExists && remoto.updated_at === dbVersion){
+          throw new Error('o servidor recusou a gravação (permissão)');
+        }
+        aplicarRemoto(remoto);
+        redesenharTelaAtual();
+        if (iguais(db, dbBase)) return; // nada nosso a gravar
+        return gravarComVerificacao(tentativa + 1);
+      });
+    });
+  }
+
+  function registrarSnapshotDiario(dados){
+    var hoje = new Date().toISOString().slice(0, 10);
+    if (lastSnapshotDate === hoje) return;
+    lastSnapshotDate = hoje;
+    sb.from('company_data_history').insert({ data: dados }).then(function(histRes){
+      if (histRes.error) console.error('Erro ao salvar backup histórico:', histRes.error.message);
+    });
+  }
+
+  // Grava o estado atual. As gravações são feitas uma de cada vez; pedidos feitos durante
+  // uma gravação são agrupados numa única gravação seguinte.
+  function saveDB(){
+    if (saveEmAndamento){
+      saveSolicitado = true;
+      return saveEmAndamento;
+    }
+    saveSolicitado = false;
+    saveEmAndamento = gravarComVerificacao(1).then(function(){
+      saveFalhou = false;
+    }, function(err){
+      saveFalhou = true;
+      showToast('Erro ao salvar na nuvem: ' + esc(err && err.message ? err.message : String(err)) + '. Não feche o sistema; tente de novo.', 'error', 10000);
+    }).then(function(){
+      saveEmAndamento = null;
+      if (saveSolicitado) return saveDB();
+    });
+    return saveEmAndamento;
+  }
+
+  // Busca alterações feitas por outros usuários.
+  function sincronizarComServidor(){
+    if (!db || saveEmAndamento || document.hidden) return;
+    if (!podeRedesenharTela()) return; // em formulário/janela aberta: tenta depois
+    sb.from('company_data').select('updated_at').eq('id', 1).maybeSingle().then(function(res){
+      if (res.error || !res.data || res.data.updated_at === dbVersion) return;
+      return buscarRemoto().then(function(remoto){
+        if (!remoto || saveEmAndamento || !podeRedesenharTela() || remoto.updated_at === dbVersion) return;
+        aplicarRemoto(remoto);
+        redesenharTelaAtual();
+        if (!iguais(db, dbBase)) saveDB();
+      });
+    }).catch(function(e){ console.error('Erro ao sincronizar:', e); });
+  }
+
+  var syncTimer = null;
+  function iniciarSincronizacao(){
+    if (syncTimer) return;
+    syncTimer = setInterval(sincronizarComServidor, SYNC_INTERVALO_MS);
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) sincronizarComServidor(); });
+    window.addEventListener('beforeunload', function(e){
+      if (saveEmAndamento || saveFalhou){
+        e.preventDefault();
+        e.returnValue = '';
       }
     });
   }
