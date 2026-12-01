@@ -711,8 +711,7 @@
       <div class="page-header">
         <h1>Dashboard Geral</h1>
         <div class="page-header-actions">
-          <button class="btn btn-outline"><span class="material-symbols-outlined">file_download</span><span>Exportar</span></button>
-          <button class="btn btn-primary"><span class="material-symbols-outlined">add</span><span>Novo Contrato</span></button>
+          <button class="btn btn-primary" id="btn-dashboard-novo-contrato"><span class="material-symbols-outlined">add</span><span>Novo Contrato</span></button>
         </div>
       </div>
 
@@ -917,7 +916,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>ID</th><th>Razão Social</th><th>CNPJ</th><th>Contato</th><th>Telefone</th><th>Status</th><th class="text-right">Ações</th>
+                <th class="th-sortable" data-sort="id">ID <span class="material-symbols-outlined sort-arrow" data-sort-icon="id">unfold_more</span></th><th class="th-sortable" data-sort="razaoSocial">Razão Social <span class="material-symbols-outlined sort-arrow" data-sort-icon="razaoSocial">unfold_more</span></th><th class="th-sortable" data-sort="cnpj">CNPJ <span class="material-symbols-outlined sort-arrow" data-sort-icon="cnpj">unfold_more</span></th><th class="th-sortable" data-sort="contato">Contato <span class="material-symbols-outlined sort-arrow" data-sort-icon="contato">unfold_more</span></th><th>Telefone</th><th class="th-sortable" data-sort="status">Status <span class="material-symbols-outlined sort-arrow" data-sort-icon="status">unfold_more</span></th><th class="text-right">Ações</th>
               </tr>
             </thead>
             <tbody id="locatarios-tbody"></tbody>
@@ -981,7 +980,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>Patrimônio</th><th>Tipo</th><th>Descrição</th><th>Modelo / Fabricante</th><th>Ano</th><th>Placa/Chassi</th><th>Valor/Mês</th><th>Status</th><th class="text-right">Ações</th>
+                <th class="th-sortable" data-sort="patrimonio">Patrimônio <span class="material-symbols-outlined sort-arrow" data-sort-icon="patrimonio">unfold_more</span></th><th class="th-sortable" data-sort="tipo">Tipo <span class="material-symbols-outlined sort-arrow" data-sort-icon="tipo">unfold_more</span></th><th class="th-sortable" data-sort="descricao">Descrição <span class="material-symbols-outlined sort-arrow" data-sort-icon="descricao">unfold_more</span></th><th class="th-sortable" data-sort="modelo">Modelo / Fabricante <span class="material-symbols-outlined sort-arrow" data-sort-icon="modelo">unfold_more</span></th><th class="th-sortable" data-sort="ano">Ano <span class="material-symbols-outlined sort-arrow" data-sort-icon="ano">unfold_more</span></th><th class="th-sortable" data-sort="ident">Placa/Chassi <span class="material-symbols-outlined sort-arrow" data-sort-icon="ident">unfold_more</span></th><th class="th-sortable" data-sort="valor">Valor/Mês <span class="material-symbols-outlined sort-arrow" data-sort-icon="valor">unfold_more</span></th><th class="th-sortable" data-sort="status">Status <span class="material-symbols-outlined sort-arrow" data-sort-icon="status">unfold_more</span></th><th class="text-right">Ações</th>
               </tr>
             </thead>
             <tbody id="frota-tbody"></tbody>
@@ -1053,7 +1052,7 @@
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
-              <tr><th>Nº Proposta</th><th>Locatário</th><th>Data Emissão</th><th>Validade</th><th>Valor Total</th><th>Status</th><th class="text-right">Ações</th></tr>
+              <tr><th class="th-sortable" data-sort="numero">Nº Proposta <span class="material-symbols-outlined sort-arrow" data-sort-icon="numero">unfold_more</span></th><th class="th-sortable" data-sort="locatario">Locatário <span class="material-symbols-outlined sort-arrow" data-sort-icon="locatario">unfold_more</span></th><th class="th-sortable" data-sort="dataEmissao">Data Emissão <span class="material-symbols-outlined sort-arrow" data-sort-icon="dataEmissao">unfold_more</span></th><th class="th-sortable" data-sort="validade">Validade <span class="material-symbols-outlined sort-arrow" data-sort-icon="validade">unfold_more</span></th><th class="th-sortable" data-sort="valor">Valor Total <span class="material-symbols-outlined sort-arrow" data-sort-icon="valor">unfold_more</span></th><th class="th-sortable" data-sort="status">Status <span class="material-symbols-outlined sort-arrow" data-sort-icon="status">unfold_more</span></th><th class="text-right">Ações</th></tr>
             </thead>
             <tbody id="propostas-tbody"></tbody>
           </table>
@@ -1200,7 +1199,7 @@
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
-              <tr><th>Nº Contrato</th><th>Locatário</th><th>Equipamentos</th><th>Início</th><th>Fim</th><th>Valor/Mês</th><th>Status</th><th class="text-right">Ações</th></tr>
+              <tr><th class="th-sortable" data-sort="numero">Nº Contrato <span class="material-symbols-outlined sort-arrow" data-sort-icon="numero">unfold_more</span></th><th class="th-sortable" data-sort="locatario">Locatário <span class="material-symbols-outlined sort-arrow" data-sort-icon="locatario">unfold_more</span></th><th>Equipamentos</th><th class="th-sortable" data-sort="inicio">Início <span class="material-symbols-outlined sort-arrow" data-sort-icon="inicio">unfold_more</span></th><th class="th-sortable" data-sort="fim">Fim <span class="material-symbols-outlined sort-arrow" data-sort-icon="fim">unfold_more</span></th><th class="th-sortable" data-sort="valor">Valor/Mês <span class="material-symbols-outlined sort-arrow" data-sort-icon="valor">unfold_more</span></th><th class="th-sortable" data-sort="status">Status <span class="material-symbols-outlined sort-arrow" data-sort-icon="status">unfold_more</span></th><th class="text-right">Ações</th></tr>
             </thead>
             <tbody id="contratos-tbody"></tbody>
           </table>
@@ -1581,7 +1580,12 @@
     </section>
 
     <section id="sec-contas-receber" class="section">
-      <div class="page-header"><h1>Contas a Receber</h1></div>
+      <div class="page-header">
+        <h1>Contas a Receber</h1>
+        <div class="page-header-actions">
+          <button class="btn btn-outline" id="btn-exportar-receber" title="Exporta a lista com os filtros e a ordem da tela"><span class="material-symbols-outlined">file_download</span><span>Exportar Excel</span></button>
+        </div>
+      </div>
 
       <div class="kpi-grid">
         <div class="kpi-card" style="--stripe-color:var(--color-orange);">
@@ -1646,6 +1650,7 @@
       <div class="page-header">
         <h1>Contas a Pagar</h1>
         <div class="page-header-actions">
+          <button class="btn btn-outline" id="btn-exportar-pagar" title="Exporta a lista com os filtros e a ordem da tela"><span class="material-symbols-outlined">file_download</span><span>Exportar Excel</span></button>
           <button class="btn btn-outline" id="btn-importar-xml"><span class="material-symbols-outlined">upload_file</span><span>Importar XML (NF-e)</span></button>
           <button class="btn btn-primary" id="btn-nova-pagar"><span class="material-symbols-outlined">add</span><span>Novo Lançamento</span></button>
         </div>
@@ -1690,6 +1695,10 @@
             <option value="Outros">Outros</option>
           </select>
           <input type="month" id="pagar-periodo-filter" style="height:42px; border-radius:var(--radius); border:1px solid var(--color-border); background:var(--color-surface); padding:0 12px; font-size:13px; color:var(--color-text);">
+          <div class="input-wrap" style="max-width:300px;">
+            <span class="material-symbols-outlined">search</span>
+            <input type="text" id="pagar-search" placeholder="Buscar por fornecedor ou descrição...">
+          </div>
         </div>
       </div>
 
@@ -2675,7 +2684,7 @@
 
   var PAGE_SIZE = 15;
   var listState = {
-    locatarios: { query: '', page: 1 },
+    locatarios: { query: '', page: 1, sortField: '', sortDir: 'asc' },
     clientes: { query: '', tipo: '', page: 1 }
   };
   var selectedLocatarioId = null;
@@ -2683,14 +2692,14 @@
   var editingLocatarioId = null;
   var editingClienteId = null;
 
-  var frotaState = { query: '', tipo: '', status: '', page: 1 };
+  var frotaState = { query: '', tipo: '', status: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingFrotaId = null;
   var currentFrotaDetalheId = null;
   var statusFrotaTargetId = null;
   var FROTA_STATUS_LABELS = { disponivel: 'Disponível', alugado: 'Alugado', manutencao: 'Manutenção', inativo: 'Inativo' };
   var FROTA_STATUS_CLASS = { disponivel: 'success', alugado: 'info', manutencao: 'warning', inativo: 'neutral' };
 
-  var contratosState = { query: '', status: '', periodo: '', page: 1 };
+  var contratosState = { query: '', status: '', periodo: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingContratoId = null;
   var currentContratoPrintId = null;
   var contratoFormItens = [];
@@ -2699,7 +2708,7 @@
   var MESES_EXTENSO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var contratoPrefillFromProposta = null;
 
-  var propostasState = { query: '', status: '', page: 1 };
+  var propostasState = { query: '', status: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingPropostaId = null;
   var currentPropostaPrintId = null;
   var propostaFormItens = [];
@@ -2728,7 +2737,7 @@
   var receberState = { query: '', status: '', periodo: '', page: 1, sortField: '', sortDir: 'asc' };
   var baixaReceberTargetId = null;
 
-  var pagarState = { status: '', periodo: '', categoria: '', page: 1, sortField: '', sortDir: 'asc' };
+  var pagarState = { status: '', periodo: '', categoria: '', query: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingPagarId = null;
   var pagarContaTargetId = null;
 
@@ -4119,6 +4128,8 @@
       if (!q) return true;
       return normalizeText(l.razaoSocial).indexOf(q) !== -1 || normalizeText(l.cnpj).indexOf(q) !== -1;
     });
+    ordenarLista(filtered, listState.locatarios, valorOrdenacaoLocatario);
+    atualizarIconesOrdenacao('sec-locatarios', listState.locatarios);
     var pageInfo = paginate(filtered, listState.locatarios.page, PAGE_SIZE);
     listState.locatarios.page = pageInfo.page;
 
@@ -4438,6 +4449,8 @@
       var matchStatus = !frotaState.status || f.status === frotaState.status;
       return matchQuery && matchTipo && matchStatus;
     });
+    ordenarLista(filtered, frotaState, valorOrdenacaoFrota);
+    atualizarIconesOrdenacao('sec-frota', frotaState);
     var pageInfo = paginate(filtered, frotaState.page, PAGE_SIZE);
     frotaState.page = pageInfo.page;
 
@@ -4850,6 +4863,8 @@
       var matchPeriodo = contratoPeriodoMatch(c, contratosState.periodo);
       return matchQuery && matchStatus && matchPeriodo;
     });
+    ordenarLista(filtered, contratosState, valorOrdenacaoContrato);
+    atualizarIconesOrdenacao('sec-contratos', contratosState);
     var pageInfo = paginate(filtered, contratosState.page, PAGE_SIZE);
     contratosState.page = pageInfo.page;
 
@@ -5212,6 +5227,8 @@
       var matchStatus = !propostasState.status || p.status === propostasState.status;
       return matchQuery && matchStatus;
     });
+    ordenarLista(filtered, propostasState, valorOrdenacaoProposta);
+    atualizarIconesOrdenacao('sec-propostas', propostasState);
     var pageInfo = paginate(filtered, propostasState.page, PAGE_SIZE);
     propostasState.page = pageInfo.page;
 
@@ -6401,18 +6418,17 @@
     }
   }
 
-  function ordenarLista(lista, state, valorDe){
-    if (!state.sortField){
-      lista.sort(function(a, b){ return (a.dataVencimento || '') < (b.dataVencimento || '') ? -1 : (a.dataVencimento || '') > (b.dataVencimento || '') ? 1 : 0; });
-      return;
-    }
-    var dir = state.sortDir === 'desc' ? -1 : 1;
+  // Ordena pela coluna escolhida; sem coluna escolhida usa campoPadrao (se houver),
+  // que também serve de desempate.
+  function ordenarLista(lista, state, valorDe, campoPadrao){
+    var campo = state.sortField || campoPadrao;
+    if (!campo) return;
+    var dir = state.sortField && state.sortDir === 'desc' ? -1 : 1;
+    function cmp(va, vb){ return va < vb ? -1 : va > vb ? 1 : 0; }
     lista.sort(function(a, b){
-      var va = valorDe(a, state.sortField), vb = valorDe(b, state.sortField);
-      if (va < vb) return -1 * dir;
-      if (va > vb) return 1 * dir;
-      var da = a.dataVencimento || '', dbv = b.dataVencimento || '';
-      return da < dbv ? -1 : da > dbv ? 1 : 0;
+      var r = cmp(valorDe(a, campo), valorDe(b, campo)) * dir;
+      if (r === 0 && campoPadrao && campo !== campoPadrao) r = cmp(valorDe(a, campoPadrao), valorDe(b, campoPadrao));
+      return r;
     });
   }
 
@@ -6447,6 +6463,47 @@
     return '';
   }
 
+  function valorOrdenacaoLocatario(l, campo){
+    if (campo === 'id') return numeroDoId(l.id);
+    if (campo === 'razaoSocial') return normalizeText(l.razaoSocial || '');
+    if (campo === 'cnpj') return String(l.cnpj || '').replace(/\D/g, '');
+    if (campo === 'contato') return normalizeText(l.contato || '');
+    if (campo === 'status') return l.ativo ? 0 : 1;
+    return '';
+  }
+
+  function valorOrdenacaoFrota(f, campo){
+    if (campo === 'patrimonio') return normalizeText(f.patrimonio || '');
+    if (campo === 'tipo') return f.tipo || '';
+    if (campo === 'descricao') return normalizeText(f.descricao || '');
+    if (campo === 'modelo') return normalizeText((f.modelo || '') + ' ' + (f.fabricante || ''));
+    if (campo === 'ano') return Number(f.anoFabricacao) || 0;
+    if (campo === 'ident') return normalizeText(f.tipo === 'veiculo' ? (f.placa || '') : (f.serie || ''));
+    if (campo === 'valor') return Number(f.valorLocacao) || 0;
+    if (campo === 'status') return f.status || '';
+    return '';
+  }
+
+  function valorOrdenacaoContrato(c, campo){
+    if (campo === 'numero') return numeroDoId(c.numero);
+    if (campo === 'locatario') return normalizeText(getLocatarioNome(c.locatarioId));
+    if (campo === 'inicio') return c.dataInicio || '';
+    if (campo === 'fim') return c.dataFim || '';
+    if (campo === 'valor') return contratoValorMensal(c);
+    if (campo === 'status') return c.status || '';
+    return '';
+  }
+
+  function valorOrdenacaoProposta(p, campo){
+    if (campo === 'numero') return numeroDoId(p.numero);
+    if (campo === 'locatario') return normalizeText(getLocatarioNome(p.locatarioId));
+    if (campo === 'dataEmissao') return p.dataEmissao || '';
+    if (campo === 'validade') return p.validade || '';
+    if (campo === 'valor') return Number(p.valorTotal) || 0;
+    if (campo === 'status') return p.status || '';
+    return '';
+  }
+
   function ligarOrdenacao(sectionId, state, render){
     var headers = document.querySelectorAll('#' + sectionId + ' .th-sortable');
     for (var i = 0; i < headers.length; i++){
@@ -6472,13 +6529,7 @@
     renderContasReceber();
   }
 
-  function renderContasReceber(){
-    var k = calcKPIsReceber();
-    document.getElementById('receber-kpi-total').textContent = formatBRL(k.totalAReceber);
-    document.getElementById('receber-kpi-recebido').textContent = formatBRL(k.recebidoMes);
-    document.getElementById('receber-kpi-vencidas').textContent = formatBRL(k.vencidas);
-    document.getElementById('receber-kpi-previsao').textContent = formatBRL(k.previsao30);
-
+  function listarContasReceberFiltradas(){
     var q = normalizeText(receberState.query);
     var filtered = db.contasReceber.filter(function(cr){
       var matchQuery = !q || normalizeText(cr.descricao).indexOf(q) !== -1 || normalizeText(getLocatarioNome(cr.locatarioId)).indexOf(q) !== -1;
@@ -6486,7 +6537,58 @@
       var matchPeriodo = !receberState.periodo || cr.dataVencimento.slice(0, 7) === receberState.periodo;
       return matchQuery && matchStatus && matchPeriodo;
     });
-    ordenarLista(filtered, receberState, valorOrdenacaoReceber);
+    ordenarLista(filtered, receberState, valorOrdenacaoReceber, 'vencimento');
+    return filtered;
+  }
+
+  var STATUS_CONTA_LABEL = { pendente: 'Pendente', pago: 'Pago', vencido: 'Vencido' };
+
+  function exportarContasReceber(){
+    var lista = listarContasReceberFiltradas();
+    if (!lista.length){ showToast('Nenhum lançamento para exportar com os filtros atuais.', 'info'); return; }
+    var headers = ['Nº', 'Locatário', 'CNPJ', 'Nota/Referência', 'Descrição', 'Categoria', 'Vencimento', 'Valor', 'Data Pagamento', 'Forma Pagamento', 'Status'];
+    var rows = lista.map(function(cr){
+      var loc = db.locatarios.filter(function(x){ return x.id === cr.locatarioId; })[0] || {};
+      var nota = cr.notaId ? db.notas.filter(function(x){ return x.id === cr.notaId; })[0] : null;
+      return [cr.id, loc.razaoSocial || '', loc.cnpj || '', nota ? nota.numero : '', cr.descricao || '', cr.categoria || '',
+        cr.dataVencimento ? formatDate(cr.dataVencimento) : '', numeroExcel(cr.valor),
+        cr.dataPagamento ? formatDate(cr.dataPagamento) : '', cr.formaPagamento || '', STATUS_CONTA_LABEL[contaReceberStatusInfo(cr)] || ''];
+    });
+    exportarPlanilhaExcel(headers, rows, 'contas-a-receber-' + new Date().toISOString().slice(0, 10) + '.csv');
+  }
+
+  // Número no formato do Excel em português (vírgula decimal, sem separador de milhar).
+  function numeroExcel(v){ return (Number(v) || 0).toFixed(2).replace('.', ','); }
+
+  // CSV com ponto e vírgula e BOM UTF-8: abre direto em colunas no Excel em português.
+  function exportarPlanilhaExcel(headers, rows, nomeArquivo){
+    function cel(v){
+      v = String(v === null || v === undefined ? '' : v);
+      if (/^[=+\-@]/.test(v) && !/^-?\d+(,\d+)?$/.test(v)) v = "'" + v; // evita fórmula injetada
+      if (/[;"\r\n]/.test(v)) v = '"' + v.replace(/"/g, '""') + '"';
+      return v;
+    }
+    var linhas = [headers.map(cel).join(';')].concat(rows.map(function(r){ return r.map(cel).join(';'); }));
+    var blob = new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = nomeArquivo;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Planilha exportada (' + rows.length + ' lançamentos).', 'success');
+  }
+
+  function renderContasReceber(){
+    var k = calcKPIsReceber();
+    document.getElementById('receber-kpi-total').textContent = formatBRL(k.totalAReceber);
+    document.getElementById('receber-kpi-recebido').textContent = formatBRL(k.recebidoMes);
+    document.getElementById('receber-kpi-vencidas').textContent = formatBRL(k.vencidas);
+    document.getElementById('receber-kpi-previsao').textContent = formatBRL(k.previsao30);
+
+    var filtered = listarContasReceberFiltradas();
     atualizarIconesOrdenacao('sec-contas-receber', receberState);
     var pageInfo = paginate(filtered, receberState.page, PAGE_SIZE);
     receberState.page = pageInfo.page;
@@ -6619,12 +6721,44 @@
     return { totalAPagar: totalAPagar, pagoMes: pagoMes, vencidas: vencidas, proximas: proximas };
   }
 
-  function filtrarContasPagar(status, periodo, categoria){
+  function filtrarContasPagar(status, periodo, categoria, query){
+    if (query !== undefined) pagarState.query = query;
     if (status !== undefined) pagarState.status = status;
     if (periodo !== undefined) pagarState.periodo = periodo;
     if (categoria !== undefined) pagarState.categoria = categoria;
     pagarState.page = 1;
     renderContasPagar();
+  }
+
+  function nomeFornecedor(cp){
+    var forn = cp.fornecedorId ? db.clientes.filter(function(x){ return x.id === cp.fornecedorId; })[0] : null;
+    return forn ? forn.razaoSocial : '';
+  }
+
+  function listarContasPagarFiltradas(){
+    var q = normalizeText(pagarState.query);
+    var filtered = db.contasPagar.filter(function(cp){
+      var matchQuery = !q || normalizeText(cp.descricao).indexOf(q) !== -1 || normalizeText(nomeFornecedor(cp)).indexOf(q) !== -1 ||
+        normalizeText(cp.categoria).indexOf(q) !== -1 || normalizeText(cp.id).indexOf(q) !== -1;
+      var matchStatus = !pagarState.status || contaPagarStatusInfo(cp) === pagarState.status;
+      var matchPeriodo = !pagarState.periodo || cp.dataVencimento.slice(0, 7) === pagarState.periodo;
+      var matchCategoria = !pagarState.categoria || cp.categoria === pagarState.categoria;
+      return matchQuery && matchStatus && matchPeriodo && matchCategoria;
+    });
+    ordenarLista(filtered, pagarState, valorOrdenacaoPagar, 'vencimento');
+    return filtered;
+  }
+
+  function exportarContasPagar(){
+    var lista = listarContasPagarFiltradas();
+    if (!lista.length){ showToast('Nenhum lançamento para exportar com os filtros atuais.', 'info'); return; }
+    var headers = ['Nº', 'Fornecedor', 'Descrição', 'Categoria', 'Vencimento', 'Valor', 'Data Pagamento', 'Forma Pagamento', 'Status'];
+    var rows = lista.map(function(cp){
+      return [cp.id, nomeFornecedor(cp), cp.descricao || '', cp.categoria || '',
+        cp.dataVencimento ? formatDate(cp.dataVencimento) : '', numeroExcel(cp.valor),
+        cp.dataPagamento ? formatDate(cp.dataPagamento) : '', cp.formaPagamento || '', STATUS_CONTA_LABEL[contaPagarStatusInfo(cp)] || ''];
+    });
+    exportarPlanilhaExcel(headers, rows, 'contas-a-pagar-' + new Date().toISOString().slice(0, 10) + '.csv');
   }
 
   function renderContasPagar(){
@@ -6640,13 +6774,7 @@
         return '<option value="' + esc(c.nome) + '"' + (pagarState.categoria === c.nome ? ' selected' : '') + '>' + esc(c.nome) + '</option>';
       }).join('');
 
-    var filtered = db.contasPagar.filter(function(cp){
-      var matchStatus = !pagarState.status || contaPagarStatusInfo(cp) === pagarState.status;
-      var matchPeriodo = !pagarState.periodo || cp.dataVencimento.slice(0, 7) === pagarState.periodo;
-      var matchCategoria = !pagarState.categoria || cp.categoria === pagarState.categoria;
-      return matchStatus && matchPeriodo && matchCategoria;
-    });
-    ordenarLista(filtered, pagarState, valorOrdenacaoPagar);
+    var filtered = listarContasPagarFiltradas();
     atualizarIconesOrdenacao('sec-contas-pagar', pagarState);
     var pageInfo = paginate(filtered, pagarState.page, PAGE_SIZE);
     pagarState.page = pageInfo.page;
@@ -8544,6 +8672,7 @@
 
     /* Contratos de Locação */
     document.getElementById('btn-novo-contrato').addEventListener('click', function(){ openNovoContrato(null); });
+    document.getElementById('btn-dashboard-novo-contrato').addEventListener('click', function(){ openNovoContrato(null); });
     document.getElementById('contratos-search').addEventListener('input', function(e){ filtrarContratos(e.target.value); });
     document.getElementById('contratos-periodo-filter').addEventListener('change', function(e){ filtrarContratos(undefined, undefined, e.target.value); });
     document.getElementById('contratos-status-tabs').addEventListener('click', function(e){
@@ -8814,6 +8943,13 @@
     document.getElementById('receber-periodo-filter').addEventListener('change', function(e){ filtrarContasReceber(undefined, e.target.value); });
     ligarOrdenacao('sec-contas-receber', receberState, renderContasReceber);
     ligarOrdenacao('sec-contas-pagar', pagarState, renderContasPagar);
+    ligarOrdenacao('sec-locatarios', listState.locatarios, renderLocatarios);
+    ligarOrdenacao('sec-frota', frotaState, renderFrota);
+    ligarOrdenacao('sec-contratos', contratosState, renderContratos);
+    ligarOrdenacao('sec-propostas', propostasState, renderPropostas);
+    document.getElementById('pagar-search').addEventListener('input', function(e){ filtrarContasPagar(undefined, undefined, undefined, e.target.value); });
+    document.getElementById('btn-exportar-receber').addEventListener('click', exportarContasReceber);
+    document.getElementById('btn-exportar-pagar').addEventListener('click', exportarContasPagar);
     document.getElementById('receber-status-tabs').addEventListener('click', function(e){
       var btn = e.target.closest('.tab-btn');
       if (!btn) return;
