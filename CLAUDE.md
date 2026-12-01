@@ -24,10 +24,17 @@ XML de NF-e, plano de contas, DRE por ativo e relatórios.
     (Authentication → Users → Add user). No primeiro login, o sistema cria o profile como `operacional`.
 
 ## Deploy
-- **GitHub Pages, servido direto da branch `main`** → https://jfasj.github.io/centerloc/
-  **Todo push em `main` vai para produção imediatamente.** Teste antes de enviar.
-- Para testar localmente, abra o `index.html` num servidor estático (ex.: `python -m http.server`). Ele conecta ao
-  Supabase de **produção**.
+- **Produção:** GitHub Pages servido direto da branch `main` deste repositório → https://jfasj.github.io/centerloc/
+  **Todo push em `origin main` vai para produção imediatamente.**
+- **Teste (desde 01/12/2026):** repositório `jfasj/centerloc-teste` (remote `teste`), GitHub Pages da sua `main`
+  → https://jfasj.github.io/centerloc-teste/ (faixa laranja "AMBIENTE DE TESTE").
+  - **Rotina:** commit → `git push teste HEAD:main` → o usuário confere no teste → só então `git push origin main`.
+  - O ambiente é decidido pela URL (`AMBIENTE_PRODUCAO` em `index.html`): só `jfasj.github.io/centerloc/` usa a linha
+    `company_data` **id=1**; qualquer outro endereço (teste, localhost) usa a **id=2**. No 1º acesso o teste copia a
+    produção; o botão "Recopiar dados da produção" refaz a cópia. Os logins são os mesmos. O histórico
+    `company_data_history` é gravado só pela produção.
+  - Não existe um 2º projeto Supabase porque o plano free já está no limite (rancho + centerloc).
+- Localmente (`python -m http.server`) o sistema também usa a linha de teste (id=2), nunca a produção.
 
 ## ⚠️ O repositório é PÚBLICO
 - Nunca commite dados internos da empresa (frota com valores, clientes, pesquisas de preço, planilhas).
