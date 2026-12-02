@@ -664,7 +664,7 @@
         <a href="#" class="sidebar-link" data-section="contratos"><span class="material-symbols-outlined">history_edu</span><span class="sidebar-label">Contratos</span></a>
 
         <div class="sidebar-group-label">Fiscal</div>
-        <a href="#" class="sidebar-link" data-section="notas"><span class="material-symbols-outlined">receipt_long</span><span class="sidebar-label" id="sidebar-label-notas">Notas de Débito</span></a>
+        <a href="#" class="sidebar-link" data-section="notas"><span class="material-symbols-outlined">receipt_long</span><span class="sidebar-label" id="sidebar-label-notas">Notas de Débito / Faturas</span></a>
         <a href="#" class="sidebar-link" data-section="declaracoes-faturamento"><span class="material-symbols-outlined">fact_check</span><span class="sidebar-label">Declaração de Faturamento</span></a>
 
         <div class="sidebar-group-label">Financeiro</div>
@@ -836,11 +836,11 @@
             </div>
 
             <div class="cfg-section">
-              <h3><span class="material-symbols-outlined">description</span>Nomenclatura do Documento</h3>
-              <p style="margin:0; font-size:13px; color:var(--color-text-secondary);">Escolha como o documento de cobrança aparece para o cliente — no título impresso, nos menus e nas telas do sistema.</p>
+              <h3><span class="material-symbols-outlined">description</span>Documento de Cobrança Padrão</h3>
+              <p style="margin:0; font-size:13px; color:var(--color-text-secondary);">Usado nos locatários sem preferência definida. O tipo de cada cliente fica no cadastro do locatário (campo "Documento de Cobrança"), e pode ser trocado na hora de emitir cada nota.</p>
               <div class="form-grid">
                 <div class="form-field">
-                  <label for="cfg-nomenclatura-nota">Nome do Documento</label>
+                  <label for="cfg-nomenclatura-nota">Tipo Padrão</label>
                   <select id="cfg-nomenclatura-nota">
                     <option value="Nota de Débito">Nota de Débito</option>
                     <option value="Fatura">Fatura</option>
@@ -1337,7 +1337,7 @@
 
     <section id="sec-notas" class="section">
       <div class="page-header">
-        <h1 id="notas-page-title">Notas de Débito</h1>
+        <h1 id="notas-page-title">Notas de Débito / Faturas</h1>
         <div class="page-header-actions">
           <button class="btn btn-outline" id="btn-importar-notas-lote"><span class="material-symbols-outlined">upload_file</span><span>Importar em Lote (Histórico)</span></button>
           <button class="btn btn-primary" id="btn-nova-nota"><span class="material-symbols-outlined">add</span><span>Nova Nota</span></button>
@@ -1355,6 +1355,11 @@
           <span class="material-symbols-outlined">search</span>
           <input type="text" id="notas-search" placeholder="Buscar por número ou locatário...">
         </div>
+        <select id="notas-tipo-filtro" style="max-width:220px;">
+          <option value="">Todos os tipos</option>
+          <option value="Nota de Débito">Só Notas de Débito</option>
+          <option value="Fatura">Só Faturas</option>
+        </select>
       </div>
 
       <div class="card">
@@ -1362,7 +1367,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th class="th-sortable" data-sort="numero">Nº Nota <span class="material-symbols-outlined sort-arrow" data-sort-icon="numero">unfold_more</span></th>
+                <th class="th-sortable" data-sort="numero">Nº / Tipo <span class="material-symbols-outlined sort-arrow" data-sort-icon="numero">unfold_more</span></th>
                 <th class="th-sortable" data-sort="locatario">Locatário <span class="material-symbols-outlined sort-arrow" data-sort-icon="locatario">unfold_more</span></th>
                 <th class="th-sortable" data-sort="referencia">Referência <span class="material-symbols-outlined sort-arrow" data-sort-icon="referencia">unfold_more</span></th>
                 <th class="th-sortable" data-sort="dataEmissao">Data Emissão <span class="material-symbols-outlined sort-arrow" data-sort-icon="dataEmissao">unfold_more</span></th>
@@ -1404,7 +1409,14 @@
           </div>
           <div class="form-grid cols-4">
             <div class="form-field">
-              <label>Nº da Nota <span class="required-mark">*</span></label>
+              <label>Tipo do Documento <span class="required-mark">*</span></label>
+              <select id="nota-tipo-documento">
+                <option value="Nota de Débito">Nota de Débito</option>
+                <option value="Fatura">Fatura</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Nº do Documento <span class="required-mark">*</span></label>
               <input type="text" id="nota-numero-display">
               <span class="field-error"></span>
             </div>
@@ -2019,7 +2031,14 @@
           </select>
         </div>
         <div class="form-field"><label>CEP</label><input type="text" id="loc-cep"></div>
-        <div class="form-field"></div>
+        <div class="form-field">
+          <label>Documento de Cobrança</label>
+          <select id="loc-documentoCobranca">
+            <option value="">Padrão da empresa</option>
+            <option value="Nota de Débito">Nota de Débito</option>
+            <option value="Fatura">Fatura</option>
+          </select>
+        </div>
       </div>
 
       <div class="form-field">
@@ -2673,15 +2692,28 @@
   }
 
   function nomenclaturaNotaPlural(){
-    return nomenclaturaNota() === 'Fatura' ? 'Faturas' : 'Notas de Débito';
+    return 'Notas de Débito / Faturas';
+  }
+
+  /* Tipo de cada documento (desde 02/12/2026 é escolhido por nota, com padrão no cadastro do locatário).
+     Notas antigas sem o campo: deduz pelo prefixo do número (FAT- = Fatura; o resto = Nota de Débito). */
+  function tipoDocumentoNota(n){
+    if (n && (n.tipoDocumento === 'Fatura' || n.tipoDocumento === 'Nota de Débito')) return n.tipoDocumento;
+    return /^FAT-/i.test((n && n.numero) || '') ? 'Fatura' : 'Nota de Débito';
+  }
+  function prefixoTipoDocumento(tipo){
+    return tipo === 'Fatura' ? 'FAT' : 'ND';
+  }
+  function tipoDocumentoPadraoLocatario(locatarioId){
+    var l = db.locatarios.filter(function(x){ return x.id === locatarioId; })[0];
+    return (l && l.documentoCobranca) || nomenclaturaNota();
   }
 
   function aplicarNomenclaturaNota(){
-    var singular = nomenclaturaNota();
     var plural = nomenclaturaNotaPlural();
     BREADCRUMBS.notas = ['Fiscal', plural];
-    BREADCRUMBS['nova-nota'] = ['Fiscal', 'Nova ' + singular];
-    BREADCRUMBS['nota-print'] = ['Fiscal', 'Impressão de ' + singular];
+    BREADCRUMBS['nova-nota'] = ['Fiscal', 'Nova Nota de Débito / Fatura'];
+    BREADCRUMBS['nota-print'] = ['Fiscal', 'Impressão de Nota de Débito / Fatura'];
     var sidebarLabel = document.getElementById('sidebar-label-notas');
     if (sidebarLabel) sidebarLabel.textContent = plural;
     var pageTitle = document.getElementById('notas-page-title');
@@ -2744,7 +2776,7 @@
   ];
   var propostaObsPadrao = [];
 
-  var notasState = { query: '', status: '', page: 1, sortField: '', sortDir: 'asc' };
+  var notasState = { query: '', status: '', tipo: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingNotaId = null;
   var currentNotaPrintId = null;
   var notaFormItens = [];
@@ -3628,8 +3660,25 @@
     return vencida ? '<span class="badge badge-danger">' + text + '</span>' : text;
   }
 
-  function gerarNumeroNota(){
-    return proximoNumeroDocumento(db.notas, 'ND');
+  /* Parte numérica do nº (ND-0562 e FAT-0562 são o mesmo número na sequência). Sem padrão reconhecido: null. */
+  function numeroSequenciaNota(numero){
+    var m = /^(?:ND|FAT)-(\d+)$/i.exec(String(numero || '').trim());
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function gerarNumeroNota(tipo){
+    // ND e Fatura compartilham a mesma sequência; só o prefixo muda.
+    return proximoNumeroDocumento(db.notas, prefixoTipoDocumento(tipo || nomenclaturaNota()));
+  }
+
+  /* Troca o tipo no formulário: atualiza o título e o prefixo do número (ND-0562 ↔ FAT-0562). */
+  function aplicarTipoNoFormNota(tipo){
+    var sel = document.getElementById('nota-tipo-documento');
+    sel.value = tipo === 'Fatura' ? 'Fatura' : 'Nota de Débito';
+    document.getElementById('nota-form-title').textContent = (editingNotaId ? 'Editar ' : 'Nova ') + sel.value;
+    var numEl = document.getElementById('nota-numero-display');
+    var m = /^(ND|FAT)-(\d+)$/i.exec(numEl.value.trim());
+    if (m) numEl.value = prefixoTipoDocumento(sel.value) + '-' + m[2];
   }
 
   function notaStatusInfo(n){
@@ -4269,6 +4318,7 @@
       document.getElementById('loc-uf').value = e.uf || 'PE';
       document.getElementById('loc-cep').value = e.cep || '';
       document.getElementById('loc-observacoes').value = l.observacoes || '';
+      document.getElementById('loc-documentoCobranca').value = l.documentoCobranca || '';
     } else {
       document.getElementById('loc-uf').value = 'PE';
     }
@@ -4312,6 +4362,7 @@
         cep: document.getElementById('loc-cep').value.trim()
       },
       observacoes: document.getElementById('loc-observacoes').value.trim(),
+      documentoCobranca: document.getElementById('loc-documentoCobranca').value,
       ativo: existing ? existing.ativo : true
     };
 
@@ -5656,7 +5707,8 @@
       var matchQuery = !q || normalizeText(n.numero).indexOf(q) !== -1 || normalizeText(getLocatarioNome(n.locatarioId)).indexOf(q) !== -1;
       var effectiveStatus = notaStatusInfo(n).label.toLowerCase();
       var matchStatus = !notasState.status || effectiveStatus === notasState.status;
-      return matchQuery && matchStatus;
+      var matchTipo = !notasState.tipo || tipoDocumentoNota(n) === notasState.tipo;
+      return matchQuery && matchStatus && matchTipo;
     });
     if (notasState.sortField){
       var dir = notasState.sortDir === 'desc' ? -1 : 1;
@@ -5692,7 +5744,8 @@
       tbody.innerHTML = pageInfo.items.map(function(n){
         var loc = db.locatarios.filter(function(x){ return x.id === n.locatarioId; })[0] || {};
         return '<tr data-id="' + n.id + '">' +
-          '<td class="tabular">' + esc(n.numero) + (n.historica ? ' <span class="badge badge-neutral" style="font-size:10px;" title="Nota histórica — não gerou Contas a Receber">Histórica</span>' : '') + '</td>' +
+          '<td class="tabular">' + esc(n.numero) + (n.historica ? ' <span class="badge badge-neutral" style="font-size:10px;" title="Nota histórica — não gerou Contas a Receber">Histórica</span>' : '') +
+            '<div style="font-size:11px;color:var(--color-text-secondary);">' + esc(tipoDocumentoNota(n)) + '</div></td>' +
           '<td><div>' + esc(loc.razaoSocial || '—') + '</div><div class="tabular" style="font-size:11px;color:var(--color-text-secondary);">' + esc(loc.cnpj || '') + '</div></td>' +
           '<td>' + notaReferenciaStr(n) + '</td>' +
           '<td class="tabular">' + formatDate(n.dataEmissao) + '</td>' +
@@ -5734,13 +5787,13 @@
 
   function renderFormNota(id){
     clearFieldErrors('form-nota');
-    document.getElementById('nota-form-title').textContent = (id ? 'Editar ' : 'Nova ') + nomenclaturaNota();
     document.getElementById('nota-locatario-dropdown').style.display = 'none';
 
     if (id){
       var n = db.notas.filter(function(x){ return x.id === id; })[0];
       var loc = db.locatarios.filter(function(x){ return x.id === n.locatarioId; })[0];
       document.getElementById('nota-numero-display').value = n.numero;
+      aplicarTipoNoFormNota(tipoDocumentoNota(n));
       document.getElementById('nota-locatario-id').value = n.locatarioId;
       document.getElementById('nota-locatario-search').value = loc ? loc.razaoSocial : '';
       document.getElementById('nota-locatario-cnpj').value = loc ? loc.cnpj : '';
@@ -5761,6 +5814,7 @@
     } else {
       document.getElementById('form-nota').reset();
       document.getElementById('nota-numero-display').value = gerarNumeroNota();
+      aplicarTipoNoFormNota(nomenclaturaNota());
       document.getElementById('nota-locatario-id').value = '';
       document.getElementById('nota-locatario-search').value = '';
       document.getElementById('nota-locatario-cnpj').value = '';
@@ -6092,8 +6146,8 @@
     var id = editingNotaId;
 
     if (!numero){ markInvalid('nota-numero-display', 'Campo obrigatório.'); valid = false; }
-    else if (db.notas.some(function(n){ return n.numero === numero && n.id !== id; })){
-      markInvalid('nota-numero-display', 'Já existe uma nota com este número.'); valid = false;
+    else if (db.notas.some(function(n){ return n.id !== id && (n.numero === numero || (numeroSequenciaNota(numero) !== null && numeroSequenciaNota(n.numero) === numeroSequenciaNota(numero))); })){
+      markInvalid('nota-numero-display', 'Já existe uma nota ou fatura com este número.'); valid = false;
     }
     if (!locatarioId){ markInvalid('nota-locatario-search', 'Selecione um locatário.'); valid = false; }
     if (!dataEmissao){ markInvalid('nota-dataEmissao', 'Campo obrigatório.'); valid = false; }
@@ -6128,6 +6182,7 @@
     var record = {
       id: existing ? existing.id : gerarId('ND', seq),
       numero: numero,
+      tipoDocumento: document.getElementById('nota-tipo-documento').value,
       locatarioId: locatarioId,
       contratoId: document.getElementById('nota-contrato-id').value || '',
       dataEmissao: dataEmissao,
@@ -6207,7 +6262,7 @@
           '<div class="a4-logo">' + (emp.logomarca ? '<img src="' + emp.logomarca + '" alt="Logo">' : '<div class="a4-logo-fallback">' + (emp.razaoSocial || 'C').charAt(0) + '</div>') + '</div>' +
           '<div class="a4-empresa-dados"><strong>' + emp.razaoSocial + '</strong><br>CNPJ: ' + emp.cnpj + '<br>' + emp.endereco + ' — ' + emp.cidade + '/' + emp.uf + '</div>' +
         '</div>' +
-        '<h1 class="a4-title">' + esc(nomenclaturaNota()) + ' Nº ' + n.numero.replace('ND-', '') + '</h1>' +
+        '<h1 class="a4-title">' + esc(tipoDocumentoNota(n)) + ' Nº ' + esc(n.numero.replace(/^(ND|FAT)-/i, '')) + '</h1>' +
 
         '<div class="a4-section-title">Identificação</div>' +
         '<div class="a4-condicoes">' +
@@ -8953,6 +9008,7 @@
       }
     });
     document.getElementById('notas-search').addEventListener('input', function(e){ filtrarNotas(e.target.value); });
+    document.getElementById('notas-tipo-filtro').addEventListener('change', function(e){ notasState.tipo = e.target.value; notasState.page = 1; renderNotas(); });
     document.getElementById('notas-status-tabs').addEventListener('click', function(e){
       var btn = e.target.closest('.tab-btn');
       if (!btn) return;
@@ -9067,7 +9123,9 @@
     wireLocatarioCombobox('nota-locatario-search', 'nota-locatario-id', 'nota-locatario-dropdown', function(l){
       document.getElementById('nota-locatario-cnpj').value = l.cnpj;
       updateNotaContratoOptions(l.id);
+      aplicarTipoNoFormNota(tipoDocumentoPadraoLocatario(l.id));
     });
+    document.getElementById('nota-tipo-documento').addEventListener('change', function(e){ aplicarTipoNoFormNota(e.target.value); });
 
     document.getElementById('btn-cancelar-nota').addEventListener('click', function(){ goTo('notas'); });
     document.getElementById('btn-salvar-nota').addEventListener('click', saveNota);
