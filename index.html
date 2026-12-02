@@ -847,6 +847,11 @@
                   </select>
                 </div>
               </div>
+              <div class="form-field">
+                <label for="cfg-texto-obs-2027">Texto das observações — notas emitidas a partir de 01/01/2027</label>
+                <textarea id="cfg-texto-obs-2027" rows="3"></textarea>
+                <span style="font-size:12px; color:var(--color-text-secondary);">As notas até 31/12/2026 mantêm o texto antigo. Cada nota guarda o texto com que foi salva, então mudar aqui não altera notas já emitidas. Valide o texto com a contabilidade.</span>
+              </div>
             </div>
 
             <div class="cfg-section">
@@ -1355,6 +1360,11 @@
           <span class="material-symbols-outlined">search</span>
           <input type="text" id="notas-search" placeholder="Buscar por número ou locatário...">
         </div>
+        <select id="notas-nfse-filtro" style="max-width:200px;">
+          <option value="">NFS-e: todas</option>
+          <option value="pendente">NFS-e pendente</option>
+          <option value="emitida">NFS-e informada</option>
+        </select>
         <select id="notas-tipo-filtro" style="max-width:220px;">
           <option value="">Todos os tipos</option>
           <option value="Nota de Débito">Só Notas de Débito</option>
@@ -1477,9 +1487,36 @@
           </div>
         </div>
 
+        <div class="card" id="nota-nfse-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
+            <h2 style="margin:0;">NFS-e</h2>
+            <a class="btn btn-outline" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined">open_in_new</span><span>Abrir Emissor Nacional</span></a>
+          </div>
+          <p id="nota-nfse-aviso" style="font-size:12px; color:var(--color-text-secondary); margin:0 0 12px;"></p>
+          <div class="form-grid cols-4">
+            <div class="form-field">
+              <label>Nº da NFS-e</label>
+              <input type="text" id="nota-nfse-numero" inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label>Data de Emissão da NFS-e</label>
+              <input type="date" id="nota-nfse-data">
+            </div>
+            <div class="form-field" style="grid-column: span 2;">
+              <label>Chave de Acesso</label>
+              <input type="text" id="nota-nfse-chave" inputmode="numeric" placeholder="Copie do Emissor Nacional">
+            </div>
+          </div>
+          <details style="margin-top:12px;">
+            <summary style="cursor:pointer; font-size:13px; font-weight:600;">Dados para preencher no Emissor Nacional</summary>
+            <pre id="nota-nfse-resumo" style="white-space:pre-wrap; font-family:inherit; font-size:12px; background:var(--color-bg, #f5f6f8); padding:10px 12px; border-radius:6px; margin:8px 0;"></pre>
+            <button type="button" class="btn btn-outline" id="btn-copiar-resumo-nfse"><span class="material-symbols-outlined">content_copy</span><span>Copiar</span></button>
+          </details>
+        </div>
+
         <div class="card">
           <div class="dialog-section-title" style="margin-top:0; padding-top:0; border-top:none;">Observações</div>
-          <p style="font-size:13px; color:var(--color-text-secondary); margin:0;">Faturamento conforme CONTRATO DE PRESTAÇÃO DE SERVIÇOS<br>Atividade não sujeira ao ISSQN e à emissão de NF conforme Lei 116/03 – item 3.01</p>
+          <p id="nota-observacoes-texto" style="font-size:13px; color:var(--color-text-secondary); margin:0;"></p>
 
           <div class="dialog-section-title">Dados de Pagamento</div>
           <div class="form-field">
@@ -2220,6 +2257,16 @@
           <span class="field-error"></span>
         </div>
       </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>NCM (para a NFS-e)</label>
+          <input type="text" id="frota-ncm" inputmode="numeric" maxlength="10" placeholder="0000.00.00">
+          <span class="field-error"></span>
+        </div>
+        <div class="form-field" style="font-size:12px; color:var(--color-text-secondary); align-self:end; padding-bottom:10px;">
+          Classificação fiscal do bem (8 dígitos), exigida na NFS-e de locação a partir de 01/01/2027. Confirme com a contabilidade.
+        </div>
+      </div>
 
       <div class="dialog-section-title">Dados Técnicos</div>
       <div id="frota-fields-veiculo" style="display:flex; flex-direction:column; gap:16px;">
@@ -2709,6 +2756,40 @@
     return (l && l.documentoCobranca) || nomenclaturaNota();
   }
 
+  /* ---- NFS-e (etapa 1, 02/12/2026): registro manual da NFS-e emitida no Emissor Nacional ---- */
+  var NFSE_OBRIGATORIA_DESDE = '2027-01-01';
+  var TEXTO_OBS_NOTA_ATE_2026 = 'Faturamento conforme CONTRATO DE PRESTAÇÃO DE SERVIÇOS\nAtividade não sujeira ao ISSQN e à emissão de NF conforme Lei 116/03 – item 3.01';
+  var TEXTO_OBS_NOTA_2027_SUGERIDO = 'Faturamento conforme CONTRATO DE PRESTAÇÃO DE SERVIÇOS\nLocação de bens móveis, não sujeita ao ISSQN (Súmula Vinculante 31 do STF). Este é um documento de cobrança; o documento fiscal é a NFS-e emitida no Emissor Nacional.';
+
+  function notaExigeNFSe(n){
+    return !!n && !n.historica && (n.dataEmissao || '') >= NFSE_OBRIGATORIA_DESDE;
+  }
+  function notaNFSePendente(n){
+    return notaExigeNFSe(n) && !(n.nfse && n.nfse.numero);
+  }
+  /* Texto de observações conforme a data de emissão: até 2026 o texto antigo; a partir de 2027 o de Configurações. */
+  function textoObservacoesPara(dataEmissao){
+    if ((dataEmissao || '') < NFSE_OBRIGATORIA_DESDE) return TEXTO_OBS_NOTA_ATE_2026;
+    return (db.empresa && db.empresa.textoObsNota2027) || TEXTO_OBS_NOTA_2027_SUGERIDO;
+  }
+  /* Cada nota guarda o texto com que foi salva; reimprimir não muda o texto. */
+  function textoObservacoesNota(n){
+    return n.observacoesTexto || textoObservacoesPara(n.dataEmissao);
+  }
+  function textoObservacoesAoSalvar(existing, dataEmissao){
+    var mesmoPeriodo = existing && ((existing.dataEmissao || '') >= NFSE_OBRIGATORIA_DESDE) === ((dataEmissao || '') >= NFSE_OBRIGATORIA_DESDE);
+    return (existing && existing.observacoesTexto && mesmoPeriodo) ? existing.observacoesTexto : textoObservacoesPara(dataEmissao);
+  }
+  function htmlComQuebras(t){
+    return esc(t || '').replace(/\n/g, '<br>');
+  }
+  function formatNCM(v){
+    var d = String(v || '').replace(/\D/g, '').slice(0, 8);
+    if (d.length <= 4) return d;
+    if (d.length <= 6) return d.slice(0, 4) + '.' + d.slice(4);
+    return d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(6);
+  }
+
   function aplicarNomenclaturaNota(){
     var plural = nomenclaturaNotaPlural();
     BREADCRUMBS.notas = ['Fiscal', plural];
@@ -2776,7 +2857,7 @@
   ];
   var propostaObsPadrao = [];
 
-  var notasState = { query: '', status: '', tipo: '', page: 1, sortField: '', sortDir: 'asc' };
+  var notasState = { query: '', status: '', tipo: '', nfse: '', page: 1, sortField: '', sortDir: 'asc' };
   var editingNotaId = null;
   var currentNotaPrintId = null;
   var notaFormItens = [];
@@ -4706,6 +4787,7 @@
       document.getElementById('frota-descricao').value = f.descricao || '';
       document.getElementById('frota-modelo').value = f.modelo || '';
       document.getElementById('frota-fabricante').value = f.fabricante || '';
+      document.getElementById('frota-ncm').value = formatNCM(f.ncm);
       document.getElementById('frota-ano').value = f.anoFabricacao || '';
       document.getElementById('frota-placa').value = f.placa || '';
       document.getElementById('frota-chassi').value = f.chassi || '';
@@ -4761,6 +4843,8 @@
     if (!descricao){ markInvalid('frota-descricao', 'Campo obrigatório.'); valid = false; }
     if (!modelo){ markInvalid('frota-modelo', 'Campo obrigatório.'); valid = false; }
     if (!fabricante){ markInvalid('frota-fabricante', 'Campo obrigatório.'); valid = false; }
+    var ncmDigitos = document.getElementById('frota-ncm').value.replace(/\D/g, '');
+    if (ncmDigitos && ncmDigitos.length !== 8){ markInvalid('frota-ncm', 'O NCM tem 8 dígitos.'); valid = false; }
     if (!valorStr || parseFloat(valorStr) <= 0){ markInvalid('frota-valor', 'Informe um valor válido.'); valid = false; }
     if (!valid) return;
 
@@ -4772,6 +4856,7 @@
       descricao: descricao,
       modelo: modelo,
       fabricante: fabricante,
+      ncm: ncmDigitos,
       anoFabricacao: parseInt(document.getElementById('frota-ano').value, 10) || null,
       valorLocacao: parseFloat(valorStr),
       valorBem: parseFloat(document.getElementById('frota-valorBem').value) || 0,
@@ -5708,7 +5793,10 @@
       var effectiveStatus = notaStatusInfo(n).label.toLowerCase();
       var matchStatus = !notasState.status || effectiveStatus === notasState.status;
       var matchTipo = !notasState.tipo || tipoDocumentoNota(n) === notasState.tipo;
-      return matchQuery && matchStatus && matchTipo;
+      var matchNfse = !notasState.nfse ||
+        (notasState.nfse === 'pendente' && notaNFSePendente(n)) ||
+        (notasState.nfse === 'emitida' && !!(n.nfse && n.nfse.numero));
+      return matchQuery && matchStatus && matchTipo && matchNfse;
     });
     if (notasState.sortField){
       var dir = notasState.sortDir === 'desc' ? -1 : 1;
@@ -5745,7 +5833,10 @@
         var loc = db.locatarios.filter(function(x){ return x.id === n.locatarioId; })[0] || {};
         return '<tr data-id="' + n.id + '">' +
           '<td class="tabular">' + esc(n.numero) + (n.historica ? ' <span class="badge badge-neutral" style="font-size:10px;" title="Nota histórica — não gerou Contas a Receber">Histórica</span>' : '') +
-            '<div style="font-size:11px;color:var(--color-text-secondary);">' + esc(tipoDocumentoNota(n)) + '</div></td>' +
+            '<div style="font-size:11px;color:var(--color-text-secondary);">' + esc(tipoDocumentoNota(n)) +
+              (n.nfse && n.nfse.numero ? ' · NFS-e ' + esc(n.nfse.numero) : '') + '</div>' +
+            (notaNFSePendente(n) ? '<span class="badge badge-warning" style="font-size:10px;" title="Nota emitida a partir de 01/01/2027 sem NFS-e informada">NFS-e pendente</span>' : '') +
+            '</td>' +
           '<td><div>' + esc(loc.razaoSocial || '—') + '</div><div class="tabular" style="font-size:11px;color:var(--color-text-secondary);">' + esc(loc.cnpj || '') + '</div></td>' +
           '<td>' + notaReferenciaStr(n) + '</td>' +
           '<td class="tabular">' + formatDate(n.dataEmissao) + '</td>' +
@@ -5829,9 +5920,14 @@
       notaHistoricaPdfDataUrl = null;
       document.getElementById('nota-historica-pdf-info').textContent = '';
     }
+    var nfseExistente = (id && (db.notas.filter(function(x){ return x.id === id; })[0] || {}).nfse) || {};
+    document.getElementById('nota-nfse-numero').value = nfseExistente.numero || '';
+    document.getElementById('nota-nfse-data').value = nfseExistente.dataEmissao || '';
+    document.getElementById('nota-nfse-chave').value = nfseExistente.chave || '';
     notaFormTotalItens = null; // a 1ª conta só registra o total, sem mexer nas parcelas já gravadas
     renderNotaItensTable();
     renderNotaParcelasTable();
+    atualizarObsENFSeFormNota();
   }
 
   function baixarPdfAnexoNota(id){
@@ -6121,6 +6217,42 @@
     calcTotalNota();
   }
 
+  function atualizarObsENFSeFormNota(){
+    var existing = editingNotaId ? db.notas.filter(function(x){ return x.id === editingNotaId; })[0] : null;
+    var dataEmissao = document.getElementById('nota-dataEmissao').value;
+    var historica = document.getElementById('nota-historica').checked;
+    document.getElementById('nota-observacoes-texto').innerHTML = htmlComQuebras(textoObservacoesAoSalvar(existing, dataEmissao));
+    var exige = notaExigeNFSe({ dataEmissao: dataEmissao, historica: historica });
+    document.getElementById('nota-nfse-aviso').textContent = exige
+      ? 'Obrigatória para esta nota (emissão a partir de 01/01/2027). Emita no Emissor Nacional e informe aqui o número, a data e a chave de acesso.'
+      : 'Não obrigatória para notas emitidas até 31/12/2026. Se houver NFS-e, informe aqui.';
+    atualizarResumoNFSe();
+  }
+
+  /* Resumo em texto para copiar no Emissor Nacional (código, tomador, valor e bens com NCM). */
+  function atualizarResumoNFSe(){
+    var el = document.getElementById('nota-nfse-resumo');
+    if (!el) return;
+    var loc = db.locatarios.filter(function(x){ return x.id === document.getElementById('nota-locatario-id').value; })[0];
+    var total = notaFormItens.reduce(function(s, it){ return s + (it.valor || 0); }, 0);
+    var linhas = [];
+    linhas.push('Código do serviço: 99.04.01 – Locação de bens móveis');
+    linhas.push('Tomador: ' + (loc ? (loc.razaoSocial || '') + ' – CNPJ ' + (loc.cnpj || '') : '(selecione o locatário)'));
+    linhas.push('Competência: ' + (document.getElementById('nota-dataEmissao').value ? formatDate(document.getElementById('nota-dataEmissao').value) : '—'));
+    linhas.push('Valor total: ' + formatBRL(total));
+    linhas.push('Referência: ' + document.getElementById('nota-tipo-documento').value + ' ' + document.getElementById('nota-numero-display').value);
+    linhas.push('');
+    linhas.push('Bens locados:');
+    var itens = notaFormItens.filter(function(it){ return it.descricao && it.descricao.trim(); });
+    if (!itens.length) linhas.push('  (nenhum item)');
+    itens.forEach(function(it){
+      var f = it.frotaId ? db.frota.filter(function(x){ return x.id === it.frotaId; })[0] : null;
+      var ncm = f && f.ncm ? formatNCM(f.ncm) : (f ? 'NCM NÃO CADASTRADO na frota' : 'sem equipamento vinculado');
+      linhas.push('  - ' + it.descricao.trim() + (it.periodo ? ' (' + it.periodo + ')' : '') + ' | NCM: ' + ncm + ' | Qtd: 1 | ' + formatBRL(it.valor || 0));
+    });
+    el.textContent = linhas.join('\n');
+  }
+
   function calcTotalNota(){
     var total = notaFormItens.reduce(function(s, it){ return s + (it.valor || 0); }, 0);
     document.getElementById('nota-total-final').textContent = formatBRL(total);
@@ -6134,6 +6266,7 @@
     }
     notaFormTotalItens = total;
     atualizarAvisoSomaParcelas();
+    atualizarResumoNFSe();
   }
 
   function saveNota(){
@@ -6178,11 +6311,17 @@
     var contaBancariaId = document.getElementById('nota-conta-bancaria-id').value;
     var contaBancaria = (db.empresa.contasBancarias || []).filter(function(c){ return c.id === contaBancariaId; })[0] || null;
     var historica = document.getElementById('nota-historica').checked;
+    var nfseNumero = document.getElementById('nota-nfse-numero').value.trim();
+    var nfseChave = document.getElementById('nota-nfse-chave').value.replace(/\s/g, '');
+    var nfseData = document.getElementById('nota-nfse-data').value;
+    var nfseRegistro = (nfseNumero || nfseChave || nfseData) ? { numero: nfseNumero, chave: nfseChave, dataEmissao: nfseData } : null;
 
     var record = {
       id: existing ? existing.id : gerarId('ND', seq),
       numero: numero,
       tipoDocumento: document.getElementById('nota-tipo-documento').value,
+      nfse: nfseRegistro,
+      observacoesTexto: textoObservacoesAoSalvar(existing, dataEmissao),
       locatarioId: locatarioId,
       contratoId: document.getElementById('nota-contrato-id').value || '',
       dataEmissao: dataEmissao,
@@ -6282,7 +6421,9 @@
         '</div>' +
 
         '<div class="a4-section-title">Observações</div>' +
-        '<p style="font-size:12px; margin:0;">Faturamento conforme CONTRATO DE PRESTAÇÃO DE SERVIÇOS<br>Atividade não sujeira ao ISSQN e à emissão de NF conforme Lei 116/03 – item 3.01</p>' +
+        '<p style="font-size:12px; margin:0;">' + htmlComQuebras(textoObservacoesNota(n)) +
+          (n.nfse && n.nfse.numero ? '<br><strong>NFS-e nº ' + esc(n.nfse.numero) + '</strong>' + (n.nfse.dataEmissao ? ', emitida em ' + formatDate(n.nfse.dataEmissao) : '') + (n.nfse.chave ? '<br>Chave de acesso: ' + esc(n.nfse.chave) : '') : '') +
+        '</p>' +
 
         '<div class="a4-section-title">Pagamento</div>' +
         '<p style="font-size:12px; margin:0;">PAGAMENTO VIA PIX: ' + (contaBanco.pix || '—') + '<br>Banco ' + (contaBanco.banco || '—') + ' | Ag. ' + (contaBanco.agencia || '—') + ' | C/C ' + (contaBanco.conta || '—') + '</p>' +
@@ -8609,6 +8750,7 @@
     document.getElementById('cfg-telefone').value = e.telefone || '';
     document.getElementById('cfg-email').value = e.email || '';
     document.getElementById('cfg-nomenclatura-nota').value = e.nomenclaturaNota || 'Nota de Débito';
+    document.getElementById('cfg-texto-obs-2027').value = e.textoObsNota2027 || TEXTO_OBS_NOTA_2027_SUGERIDO;
     cfgContasBancarias = (e.contasBancarias || []).map(function(c){ return { id: c.id, nome: c.nome, pix: c.pix, banco: c.banco, agencia: c.agencia, conta: c.conta }; });
     renderContasBancariasConfig();
     cfgPlanoContas = (db.planoDeContas || []).map(function(c){ return { id: c.id, nome: c.nome, tipo: c.tipo }; });
@@ -8639,6 +8781,7 @@
     e.telefone = document.getElementById('cfg-telefone').value.trim();
     e.email = document.getElementById('cfg-email').value.trim();
     e.nomenclaturaNota = document.getElementById('cfg-nomenclatura-nota').value;
+    e.textoObsNota2027 = document.getElementById('cfg-texto-obs-2027').value.trim();
     e.contasBancarias = cfgContasBancarias.map(function(c){
       return { id: c.id, nome: c.nome.trim(), pix: c.pix.trim(), banco: c.banco.trim(), agencia: c.agencia.trim(), conta: c.conta.trim() };
     });
@@ -9009,6 +9152,7 @@
     });
     document.getElementById('notas-search').addEventListener('input', function(e){ filtrarNotas(e.target.value); });
     document.getElementById('notas-tipo-filtro').addEventListener('change', function(e){ notasState.tipo = e.target.value; notasState.page = 1; renderNotas(); });
+    document.getElementById('notas-nfse-filtro').addEventListener('change', function(e){ notasState.nfse = e.target.value; notasState.page = 1; renderNotas(); });
     document.getElementById('notas-status-tabs').addEventListener('click', function(e){
       var btn = e.target.closest('.tab-btn');
       if (!btn) return;
@@ -9070,6 +9214,7 @@
       var idx = parseInt(e.target.dataset.idx, 10);
       if (isNaN(idx)) return;
       notaFormItens[idx].frotaId = e.target.value;
+      atualizarResumoNFSe();
     });
     document.getElementById('nota-itens-tbody').addEventListener('input', function(e){
       var idx = parseInt(e.target.dataset.idx, 10);
@@ -9124,8 +9269,20 @@
       document.getElementById('nota-locatario-cnpj').value = l.cnpj;
       updateNotaContratoOptions(l.id);
       aplicarTipoNoFormNota(tipoDocumentoPadraoLocatario(l.id));
+      atualizarResumoNFSe();
     });
-    document.getElementById('nota-tipo-documento').addEventListener('change', function(e){ aplicarTipoNoFormNota(e.target.value); });
+    document.getElementById('nota-tipo-documento').addEventListener('change', function(e){ aplicarTipoNoFormNota(e.target.value); atualizarResumoNFSe(); });
+    document.getElementById('nota-dataEmissao').addEventListener('change', atualizarObsENFSeFormNota);
+    document.getElementById('nota-historica').addEventListener('change', atualizarObsENFSeFormNota);
+    document.getElementById('btn-copiar-resumo-nfse').addEventListener('click', function(){
+      var texto = document.getElementById('nota-nfse-resumo').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(texto).then(function(){ showToast('Dados copiados.', 'success'); }, function(){ showToast('Não foi possível copiar. Selecione o texto e copie manualmente.', 'error'); });
+      } else {
+        showToast('Selecione o texto e copie manualmente.', 'error');
+      }
+    });
+    document.getElementById('frota-ncm').addEventListener('input', function(e){ e.target.value = formatNCM(e.target.value); });
 
     document.getElementById('btn-cancelar-nota').addEventListener('click', function(){ goTo('notas'); });
     document.getElementById('btn-salvar-nota').addEventListener('click', saveNota);
