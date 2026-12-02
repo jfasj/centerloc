@@ -2749,6 +2749,7 @@
   var currentNotaPrintId = null;
   var notaFormItens = [];
   var notaFormParcelas = [];
+  var notaFormTotalItens = null;
   var notaHistoricaPdfDataUrl = null;
   var editingDeclaracaoId = null;
   var currentDeclaracaoPrintId = null;
@@ -5774,6 +5775,7 @@
       notaHistoricaPdfDataUrl = null;
       document.getElementById('nota-historica-pdf-info').textContent = '';
     }
+    notaFormTotalItens = null; // a 1ª conta só registra o total, sem mexer nas parcelas já gravadas
     renderNotaItensTable();
     renderNotaParcelasTable();
   }
@@ -6068,6 +6070,15 @@
   function calcTotalNota(){
     var total = notaFormItens.reduce(function(s, it){ return s + (it.valor || 0); }, 0);
     document.getElementById('nota-total-final').textContent = formatBRL(total);
+    // Mudou o total dos itens (e não é a abertura do formulário): redivide igualmente entre as parcelas.
+    if (notaFormTotalItens !== null && Math.abs(total - notaFormTotalItens) > 0.005 && notaFormParcelas.length > 1){
+      redistribuirParcelasIgualmente();
+      document.querySelectorAll('#nota-parcelas-list .parcela-valor').forEach(function(inp){
+        var p = notaFormParcelas[parseInt(inp.dataset.idx, 10)];
+        if (p) inp.value = formatValorInput(p.valor);
+      });
+    }
+    notaFormTotalItens = total;
     atualizarAvisoSomaParcelas();
   }
 
