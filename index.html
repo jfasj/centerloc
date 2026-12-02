@@ -9040,10 +9040,11 @@
       if (e.target.classList.contains('parcela-data')){
         notaFormParcelas[idx].dataVencimento = e.target.value;
         notaFormParcelas[idx].dataAuto = false;
-        // As parcelas seguintes vazias ou preenchidas automaticamente acompanham, mês a mês.
+        // As parcelas seguintes acompanham, mês a mês. A 1ª parcela recalcula todas; uma parcela
+        // intermediária só mexe nas seguintes vazias ou preenchidas automaticamente.
         if (e.target.value){
           for (var j = idx + 1; j < notaFormParcelas.length; j++){
-            if (notaFormParcelas[j].dataVencimento && !notaFormParcelas[j].dataAuto) break;
+            if (idx > 0 && notaFormParcelas[j].dataVencimento && !notaFormParcelas[j].dataAuto) break;
             notaFormParcelas[j].dataVencimento = somarMeses(e.target.value, j - idx);
             notaFormParcelas[j].dataAuto = true;
             var inp = this.querySelector('.parcela-data[data-idx="' + j + '"]');
