@@ -18,6 +18,13 @@ XML de NF-e, plano de contas, DRE por ativo e relatórios.
     por campo, e a gravação é refeita. Conflito no mesmo campo ou colisão de id: prevalece o gravado e o usuário é avisado.
     `sincronizarComServidor()` busca alterações a cada 20 s nas telas de `SECOES_ATUALIZAVEIS`. Nunca grave em
     `company_data` por fora de `saveDB()`, e não guarde referências a objetos de `db` entre interações (o `db` pode ser trocado).
+  - **Histórico de quem alterou (desde 03/12/2026):** `registrarAlteracoes()` roda no início de `gravarComVerificacao()`,
+    compara `db` com `dbBase` e carimba `alteradoPor/alteradoEm` (e `criadoPor/criadoEm`) nos registros alterados,
+    além de acrescentar linhas em `db.auditoria` (180 dias, máx. 2.000), exibidas em Configurações → Histórico de Alterações
+    (só admin). O merge não trata os campos de `CAMPOS_AUDITORIA` como conflito. Campos novos vazios (migração) não contam.
+- **NFS-e (etapa 1, desde 03/12/2026):** registro manual da NFS-e emitida no Emissor Nacional (nº, data, chave),
+  NCM na frota (botão "Importar NCM" lê CSV Patrimônio;NCM, que fica fora do repo) e resumo para copiar no Emissor.
+  A etapa 2 (emissão automática) foi adiada: o volume é de 2 a 10 notas por mês.
 - **Login:** Supabase Auth (e-mail e senha). Os perfis ficam na tabela `profiles` (`admin` | `operacional`).
   O perfil operacional não vê as seções em `RESTRICTED_SECTIONS_OPERACIONAL` (restrição só de interface).
   - O auto-cadastro foi removido da tela em 23/11/2026. Novos usuários são criados no painel do Supabase
