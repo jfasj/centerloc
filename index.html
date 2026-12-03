@@ -6239,17 +6239,19 @@
     linhas.push('Código do serviço: 99.04.01 – Locação de bens móveis');
     linhas.push('Tomador: ' + (loc ? (loc.razaoSocial || '') + ' – CNPJ ' + (loc.cnpj || '') : '(selecione o locatário)'));
     linhas.push('Competência: ' + (document.getElementById('nota-dataEmissao').value ? formatDate(document.getElementById('nota-dataEmissao').value) : '—'));
-    linhas.push('Valor total: ' + formatBRL(total));
     linhas.push('Referência: ' + document.getElementById('nota-tipo-documento').value + ' ' + document.getElementById('nota-numero-display').value);
     linhas.push('');
-    linhas.push('Bens locados:');
+    linhas.push('Bens locados (equipamento – período de referência – valor):');
     var itens = notaFormItens.filter(function(it){ return it.descricao && it.descricao.trim(); });
     if (!itens.length) linhas.push('  (nenhum item)');
-    itens.forEach(function(it){
+    itens.forEach(function(it, i){
       var f = it.frotaId ? db.frota.filter(function(x){ return x.id === it.frotaId; })[0] : null;
-      var ncm = f && f.ncm ? formatNCM(f.ncm) : (f ? 'NCM NÃO CADASTRADO na frota' : 'sem equipamento vinculado');
-      linhas.push('  - ' + it.descricao.trim() + (it.periodo ? ' (' + it.periodo + ')' : '') + ' | NCM: ' + ncm + ' | Qtd: 1 | ' + formatBRL(it.valor || 0));
+      var ncm = f && f.ncm ? formatNCM(f.ncm) : (f ? 'NÃO CADASTRADO na frota' : 'sem equipamento da frota vinculado');
+      linhas.push((i + 1) + '. ' + it.descricao.trim() + ' – ' + (it.periodo ? it.periodo.trim() : 'período não informado') + ' – ' + formatBRL(it.valor || 0));
+      linhas.push('    NCM: ' + ncm);
     });
+    linhas.push('');
+    linhas.push('TOTAL: ' + formatBRL(total));
     el.textContent = linhas.join('\n');
   }
 
