@@ -884,13 +884,30 @@
 
             <div class="cfg-section">
               <h3><span class="material-symbols-outlined">group</span>Usuários e Permissões</h3>
-              <p style="margin:0; font-size:13px; color:var(--color-text-secondary);">Cada pessoa cria a própria conta na tela de login. Aqui você define o que cada uma pode acessar: <strong>Admin</strong> vê tudo; <strong>Operacional</strong> vê só Dashboard, Locatários, Frota, Contratos e Propostas (sem Financeiro nem Configurações).</p>
+              <p style="margin:0; font-size:13px; color:var(--color-text-secondary);">Cada pessoa deve ter o próprio login, criado no painel do Supabase (Authentication → Users → Add user). No primeiro acesso ela aparece aqui como <strong>Operacional</strong>. Aqui você define o que cada uma pode acessar: <strong>Admin</strong> vê tudo; <strong>Operacional</strong> vê só Dashboard, Locatários, Frota, Contratos e Propostas (sem Financeiro nem Configurações).</p>
               <div style="overflow-x:auto;">
                 <table class="data-table">
                   <thead><tr><th>E-mail</th><th>Perfil</th></tr></thead>
                   <tbody id="usuarios-tbody"></tbody>
                 </table>
               </div>
+            </div>
+
+            <div class="cfg-section">
+              <h3><span class="material-symbols-outlined">history</span>Histórico de Alterações</h3>
+              <p style="margin:0; font-size:13px; color:var(--color-text-secondary);">Quem criou, alterou ou excluiu cada registro, a partir de 03/12/2026. Ficam guardados os últimos 180 dias (até 2.000 alterações).</p>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
+                <select id="auditoria-filtro-usuario" style="max-width:240px;"><option value="">Todos os usuários</option></select>
+                <select id="auditoria-filtro-colecao" style="max-width:220px;"><option value="">Todas as telas</option></select>
+                <input type="search" id="auditoria-busca" placeholder="Buscar registro ou campo…" style="max-width:240px;">
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="data-table">
+                  <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Tela</th><th>Registro</th><th>Campos alterados</th></tr></thead>
+                  <tbody id="auditoria-tbody"></tbody>
+                </table>
+              </div>
+              <p id="auditoria-rodape" style="margin:6px 0 0; font-size:12px; color:var(--color-text-secondary);"></p>
             </div>
 
             <div class="cfg-section">
@@ -2913,6 +2930,7 @@
   // Upgrades a DB persisted by an earlier sprint to include Sprint 2 collections.
   function ensureSchemaV2(){
     var changed = false;
+    if (!Array.isArray(db.auditoria)) db.auditoria = []; // histórico de alterações (desde 03/12/2026)
     if (!db.nextIds){
       db.nextIds = db._seq || { contrato: 6, veiculo: 10, contaReceber: 14 };
       delete db._seq;
@@ -3093,6 +3111,8 @@
         });
         return out;
       }
+      // Carimbo de autoria (alteradoPor/alteradoEm): mudar campos diferentes do mesmo registro não é conflito.
+      if (CAMPOS_AUDITORIA[caminho.split('.').pop()]) return r;
       conflitos.push(caminho);
       return r; // os dois mudaram o mesmo valor: prevalece o que já estava gravado
     }
@@ -3135,7 +3155,7 @@
     contasReceber: 'Contas a Receber', contasPagar: 'Contas a Pagar', notas: 'Notas de Débito', contratos: 'Contratos',
     propostas: 'Propostas', frota: 'Frota', locatarios: 'Locatários', clientes: 'Clientes/Fornecedores',
     lancamentosBancarios: 'Lançamentos bancários', declaracoesFaturamento: 'Declarações de faturamento',
-    planoDeContas: 'Plano de contas', empresa: 'Configurações da empresa'
+    planoDeContas: 'Plano de contas', empresa: 'Configurações da empresa', notasDebito: 'Notas de Débito (antigas)'
   };
   function descreverConflito(caminho){
     var partes = caminho.split(' ');
@@ -3198,7 +3218,86 @@
     return perdeu;
   }
 
+  /* ---- Registro de quem alterou (03/12/2026) ----
+     Antes de cada gravação, compara o estado local com o último sincronizado (dbBase):
+     carimba alteradoPor/alteradoEm (e criadoPor/criadoEm) nos registros que este usuário mudou
+     e acrescenta uma linha por registro em db.auditoria (lista com id, mesclada como as demais). */
+  var CAMPOS_AUDITORIA = { alteradoPor: true, alteradoEm: true, criadoPor: true, criadoEm: true };
+  var AUDITORIA_COLECOES_IGNORADAS = { auditoria: true, nextIds: true };
+  var AUDITORIA_MAX = 2000, AUDITORIA_DIAS = 180;
+
+  function valorVazio(v){
+    return v === undefined || v === null || v === '' || v === 0 || v === false ||
+      (Array.isArray(v) && v.length === 0) || (ehObjeto(v) && Object.keys(v).length === 0);
+  }
+  // Campos que mudaram entre duas versões de um registro (ignora o carimbo e campos novos vazios, criados por migração).
+  function camposAlterados(antes, depois){
+    var chaves = {};
+    Object.keys(antes || {}).concat(Object.keys(depois || {})).forEach(function(k){ chaves[k] = true; });
+    return Object.keys(chaves).filter(function(k){
+      if (CAMPOS_AUDITORIA[k]) return false;
+      var a = (antes || {})[k], d = (depois || {})[k];
+      if (iguais(a, d)) return false;
+      if (valorVazio(a) && valorVazio(d)) return false;
+      return true;
+    });
+  }
+  function rotuloRegistro(r){
+    if (!r) return '';
+    var v = r.numero || r.patrimonio || r.razaoSocial || r.nome || r.descricao || r.historico || r.id;
+    return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 80) : String(r.id || '');
+  }
+  function novoIdAuditoria(){ return 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function registrarAlteracoes(){
+    if (!db || !dbBase || !currentUser || !currentUser.email) return;
+    var por = currentUser.email;
+    var em = new Date().toISOString();
+    var novas = [];
+    function anotar(colecao, acao, registro, campos){
+      novas.push({ id: novoIdAuditoria(), em: em, por: por, colecao: colecao, acao: acao,
+        registroId: registro && registro.id !== undefined ? String(registro.id) : '',
+        rotulo: rotuloRegistro(registro), campos: (campos || []).slice(0, 12) });
+    }
+    Object.keys(db).forEach(function(col){
+      if (AUDITORIA_COLECOES_IGNORADAS[col]) return;
+      var atual = db[col], base = dbBase[col];
+      if (iguais(atual, base)) return;
+      if (ehListaComId(atual) && (base === undefined || ehListaComId(base))){
+        var mb = {};
+        (base || []).forEach(function(x){ mb[String(x.id)] = x; });
+        var vistos = {};
+        atual.forEach(function(r){
+          var id = String(r.id);
+          vistos[id] = true;
+          var b = mb[id];
+          if (!b){
+            r.criadoPor = por; r.criadoEm = em; r.alteradoPor = por; r.alteradoEm = em;
+            anotar(col, 'criou', r, []);
+            return;
+          }
+          var campos = camposAlterados(b, r);
+          if (!campos.length) return;
+          r.alteradoPor = por; r.alteradoEm = em;
+          anotar(col, 'alterou', r, campos);
+        });
+        (base || []).forEach(function(b){ if (!vistos[String(b.id)]) anotar(col, 'excluiu', b, []); });
+      } else if (ehObjeto(atual) && (base === undefined || ehObjeto(base))){
+        var campos = camposAlterados(base || {}, atual);
+        if (campos.length) anotar(col, 'alterou', null, campos);
+      } else if (!(valorVazio(base) && valorVazio(atual))){
+        anotar(col, 'alterou', null, []);
+      }
+    });
+    if (!novas.length) return;
+    if (!Array.isArray(db.auditoria)) db.auditoria = [];
+    var limite = new Date(Date.now() - AUDITORIA_DIAS * 86400000).toISOString();
+    db.auditoria = db.auditoria.filter(function(a){ return a.em >= limite; }).concat(novas);
+    if (db.auditoria.length > AUDITORIA_MAX) db.auditoria = db.auditoria.slice(db.auditoria.length - AUDITORIA_MAX);
+  }
+
   function gravarComVerificacao(tentativa){
+    if (tentativa === 1) registrarAlteracoes();
     var enviado = clonarJSON(db);
     var novoTs = new Date().toISOString();
     var req;
@@ -8793,8 +8892,67 @@
     renderPlanoContasConfig();
   }
 
+  var NOMES_ACOES_AUDITORIA = { criou: 'Criou', alterou: 'Alterou', excluiu: 'Excluiu' };
+  function nomeColecaoAuditoria(col){ return NOMES_COLECOES[col] || col; }
+  function formatDataHora(iso){
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    function p(n){ return String(n).padStart(2, '0'); }
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function preencherFiltrosAuditoria(){
+    var lista = db.auditoria || [];
+    function preencher(selId, valores, rotulo, primeiro){
+      var sel = document.getElementById(selId);
+      var atual = sel.value;
+      var unicos = valores.filter(function(v, i, a){ return v && a.indexOf(v) === i; }).sort();
+      sel.innerHTML = '<option value="">' + primeiro + '</option>' + unicos.map(function(v){
+        return '<option value="' + esc(v) + '"' + (v === atual ? ' selected' : '') + '>' + esc(rotulo(v)) + '</option>';
+      }).join('');
+    }
+    preencher('auditoria-filtro-usuario', lista.map(function(a){ return a.por; }), function(v){ return v; }, 'Todos os usuários');
+    preencher('auditoria-filtro-colecao', lista.map(function(a){ return a.colecao; }), nomeColecaoAuditoria, 'Todas as telas');
+  }
+  function renderAuditoria(){
+    var tbody = document.getElementById('auditoria-tbody');
+    if (!tbody) return;
+    if (currentUserRole !== 'admin'){
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Apenas administradores podem ver o histórico.</td></tr>';
+      return;
+    }
+    var usuario = document.getElementById('auditoria-filtro-usuario').value;
+    var colecao = document.getElementById('auditoria-filtro-colecao').value;
+    var busca = document.getElementById('auditoria-busca').value.trim().toLowerCase();
+    var filtrada = (db.auditoria || []).filter(function(a){
+      if (usuario && a.por !== usuario) return false;
+      if (colecao && a.colecao !== colecao) return false;
+      if (busca && ((a.rotulo || '') + ' ' + (a.registroId || '') + ' ' + (a.campos || []).join(' ')).toLowerCase().indexOf(busca) === -1) return false;
+      return true;
+    }).slice().reverse();
+    var LIMITE = 300;
+    if (!filtrada.length){
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Nenhuma alteração registrada.</td></tr>';
+    } else {
+      tbody.innerHTML = filtrada.slice(0, LIMITE).map(function(a){
+        return '<tr>' +
+          '<td style="white-space:nowrap;">' + esc(formatDataHora(a.em)) + '</td>' +
+          '<td>' + esc(a.por) + '</td>' +
+          '<td>' + esc(NOMES_ACOES_AUDITORIA[a.acao] || a.acao) + '</td>' +
+          '<td>' + esc(nomeColecaoAuditoria(a.colecao)) + '</td>' +
+          '<td>' + esc(a.rotulo || a.registroId || '—') + '</td>' +
+          '<td style="font-size:12px;">' + esc((a.campos || []).join(', ')) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+    document.getElementById('auditoria-rodape').textContent = filtrada.length > LIMITE
+      ? 'Mostrando as ' + LIMITE + ' mais recentes de ' + filtrada.length + '. Use os filtros para achar as demais.'
+      : (filtrada.length ? filtrada.length + ' alteração(ões).' : '');
+  }
+
   function loadConfiguracoes(){
     renderUsuarios();
+    preencherFiltrosAuditoria();
+    renderAuditoria();
     var e = db.empresa;
     document.getElementById('cfg-razaoSocial').value = e.razaoSocial || '';
     document.getElementById('cfg-cnpj').value = e.cnpj || '';
@@ -8925,6 +9083,9 @@
       var btn = e.target.closest('.remove-plano-conta-btn');
       if (btn) removerPlanoConta(parseInt(btn.dataset.idx, 10));
     });
+    document.getElementById('auditoria-filtro-usuario').addEventListener('change', renderAuditoria);
+    document.getElementById('auditoria-filtro-colecao').addEventListener('change', renderAuditoria);
+    document.getElementById('auditoria-busca').addEventListener('input', renderAuditoria);
     document.getElementById('usuarios-tbody').addEventListener('change', function(e){
       if (e.target.classList.contains('usuario-role-select')){
         alterarPerfilUsuario(e.target.dataset.userId, e.target.value);
