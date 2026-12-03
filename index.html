@@ -946,6 +946,8 @@
         <h1>Veículos / Equipamentos</h1>
         <div class="page-header-actions">
           <button class="btn btn-outline" id="btn-imprimir-frota"><span class="material-symbols-outlined">print</span><span>Imprimir</span></button>
+          <button class="btn btn-outline" id="btn-importar-ncm-frota" title="Planilha CSV com as colunas Patrimônio e NCM"><span class="material-symbols-outlined">upload_file</span><span>Importar NCM</span></button>
+          <input type="file" id="frota-ncm-input" accept=".csv,.txt" style="display:none;">
           <button class="btn btn-primary" id="btn-novo-frota"><span class="material-symbols-outlined">add</span><span>Novo Ativo</span></button>
         </div>
       </div>
@@ -4895,6 +4897,58 @@
     renderFrota();
     if (currentSection === 'frota-detalhe' && currentFrotaDetalheId === record.id) renderFrotaDetalhe(record.id);
     showToast(existing ? 'Ativo atualizado com sucesso!' : 'Ativo cadastrado com sucesso!', 'success');
+  }
+
+  /* Importação de NCM da frota por planilha CSV (colunas Patrimônio e NCM; separador ; , ou tab).
+     O arquivo fica só no computador do usuário: nada de dados da frota no repositório. */
+  function normalizarPatrimonio(p){
+    return String(p || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  }
+  function lerTextoArquivo(file){
+    return file.arrayBuffer().then(function(buf){
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch (e){ return new TextDecoder('windows-1252').decode(buf); } // CSV salvo pelo Excel
+    });
+  }
+  function importarNcmFrota(file){
+    lerTextoArquivo(file).then(function(texto){
+      var linhas = texto.replace(/^﻿/, '').split(/\r?\n/).filter(function(l){ return l.trim(); });
+      if (!linhas.length){ showToast('Arquivo vazio.', 'error'); return; }
+      var sep = linhas[0].indexOf(';') >= 0 ? ';' : (linhas[0].indexOf('\t') >= 0 ? '\t' : ',');
+      var cab = linhas[0].split(sep).map(function(c){ return c.replace(/"/g, '').trim().toLowerCase(); });
+      var iPat = cab.findIndex(function(c){ return c.indexOf('patrim') === 0; });
+      var iNcm = cab.indexOf('ncm');
+      if (iPat < 0 || iNcm < 0){ showToast('A 1ª linha precisa ter as colunas "Patrimônio" e "NCM".', 'error', 6000); return; }
+      var porPatrimonio = {};
+      db.frota.forEach(function(f){ porPatrimonio[normalizarPatrimonio(f.patrimonio)] = f.id; });
+      var mudancas = [], naoEncontrados = [], invalidos = [], iguais = 0;
+      linhas.slice(1).forEach(function(l){
+        var cols = l.split(sep).map(function(c){ return c.replace(/"/g, '').trim(); });
+        var pat = cols[iPat] || '';
+        var ncm = (cols[iNcm] || '').replace(/\D/g, '');
+        if (!pat) return;
+        var id = porPatrimonio[normalizarPatrimonio(pat)];
+        if (!id){ naoEncontrados.push(pat); return; }
+        if (ncm.length !== 8){ invalidos.push(pat); return; }
+        var f = db.frota.filter(function(x){ return x.id === id; })[0];
+        if (f.ncm === ncm){ iguais++; return; }
+        mudancas.push({ id: id, ncm: ncm, antes: f.ncm || '' });
+      });
+      var resumo = mudancas.length + ' ativo(s) terão o NCM gravado' +
+        (mudancas.filter(function(m){ return m.antes; }).length ? ' (' + mudancas.filter(function(m){ return m.antes; }).length + ' substituindo um NCM já cadastrado)' : '') + '.' +
+        (iguais ? '\n' + iguais + ' já estão com o mesmo NCM.' : '') +
+        (naoEncontrados.length ? '\n\nPatrimônio não encontrado na frota (' + naoEncontrados.length + '): ' + naoEncontrados.join(', ') : '') +
+        (invalidos.length ? '\n\nNCM inválido, precisa ter 8 dígitos (' + invalidos.length + '): ' + invalidos.join(', ') : '');
+      if (!mudancas.length){ alert('Nada a gravar.\n\n' + resumo); return; }
+      if (!confirm(resumo + '\n\nConfirmar a gravação?')) return;
+      mudancas.forEach(function(m){
+        var f = db.frota.filter(function(x){ return x.id === m.id; })[0];
+        if (f) f.ncm = m.ncm;
+      });
+      saveDB();
+      renderFrota();
+      showToast('NCM gravado em ' + mudancas.length + ' ativo(s).', 'success');
+    }).catch(function(){ showToast('Não foi possível ler o arquivo.', 'error'); });
   }
 
   function getContratosDoEquipamento(frotaId){
@@ -8951,6 +9005,12 @@
     /* Frota (Veículos/Equipamentos) */
     document.getElementById('btn-novo-frota').addEventListener('click', function(){ openModalFrota(null); });
     document.getElementById('btn-imprimir-frota').addEventListener('click', openFrotaListagemPrint);
+    document.getElementById('btn-importar-ncm-frota').addEventListener('click', function(){ document.getElementById('frota-ncm-input').click(); });
+    document.getElementById('frota-ncm-input').addEventListener('change', function(e){
+      var file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) importarNcmFrota(file);
+    });
     document.getElementById('frota-search').addEventListener('input', function(e){ filtrarFrota(e.target.value); });
     document.getElementById('frota-status-filter').addEventListener('change', function(e){ filtrarFrota(undefined, undefined, e.target.value); });
     document.getElementById('frota-tipo-tabs').addEventListener('click', function(e){
